@@ -43,6 +43,12 @@ interface FeedbackApi {
   setMode: (mode: FeedbackMode) => void;
   welcome: WelcomeMode;
   setWelcome: (mode: WelcomeMode) => void;
+  /** Confirm actions through the user's screen reader (aria-live), not the model's voice */
+  screenReader: boolean;
+  setScreenReader: (on: boolean) => void;
+  /** Drop the hand-written tools; drive the site only through the accessibility tree */
+  pageReadingOnly: boolean;
+  setPageReadingOnly: (on: boolean) => void;
 }
 
 const FeedbackContext = createContext<FeedbackApi | null>(null);
@@ -50,12 +56,26 @@ const FeedbackContext = createContext<FeedbackApi | null>(null);
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<FeedbackMode>("spoken");
   const [welcome, setWelcomeState] = useState<WelcomeMode>("guided");
+  const [screenReader, setScreenReaderState] = useState(false);
+  const [pageReadingOnly, setPageReadingOnlyState] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "spoken" || saved === "chime" || saved === "silent") setModeState(saved);
     const w = localStorage.getItem(WELCOME_KEY);
     if (w === "guided" || w === "brief" || w === "off") setWelcomeState(w);
+    setScreenReaderState(localStorage.getItem("vox-demo-sr") === "1");
+    setPageReadingOnlyState(localStorage.getItem("vox-demo-generic") === "1");
+  }, []);
+
+  const setScreenReader = useCallback((on: boolean) => {
+    setScreenReaderState(on);
+    localStorage.setItem("vox-demo-sr", on ? "1" : "0");
+  }, []);
+
+  const setPageReadingOnly = useCallback((on: boolean) => {
+    setPageReadingOnlyState(on);
+    localStorage.setItem("vox-demo-generic", on ? "1" : "0");
   }, []);
 
   const setWelcome = useCallback((next: WelcomeMode) => {
@@ -69,8 +89,17 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ mode, setMode, welcome, setWelcome }),
-    [mode, setMode, welcome, setWelcome]
+    () => ({
+      mode,
+      setMode,
+      welcome,
+      setWelcome,
+      screenReader,
+      setScreenReader,
+      pageReadingOnly,
+      setPageReadingOnly,
+    }),
+    [mode, setMode, welcome, setWelcome, screenReader, setScreenReader, pageReadingOnly, setPageReadingOnly]
   );
   return <FeedbackContext.Provider value={value}>{children}</FeedbackContext.Provider>;
 }
@@ -89,6 +118,8 @@ export function feedbackInstructions(mode: FeedbackMode): string {
   const how = mode === "chime" ? "a chime sound" : "the screen changing";
   return `Action feedback: ${mode.toUpperCase()}. The user hears ${how} when an action succeeds, so say NOTHING around actions: no preamble, no confirmation, just call the tool. Speak only to answer a question, to ask for information you need, or when a tool fails. If you are about to say "done", "okay" or "sure", stay silent instead.`;
 }
+
+export const SCREEN_READER_INSTRUCTIONS = `Screen reader mode: the user is listening with a screen reader. Each action you take is announced by their screen reader, so never confirm actions aloud. Keep spoken answers short and structural (where they are, how many items, what they can do), never visual. When you take them somewhere or point at something, use focusElement (or focusField) so their screen reader lands on it.`;
 
 /** The hidden prompt that makes the model greet the user on connect. */
 export function welcomePrompt(mode: WelcomeMode, pathname: string): string | null {

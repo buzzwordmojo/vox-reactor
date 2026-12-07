@@ -38,6 +38,13 @@
 @layer base {
   html {
     @apply bg-paper text-ink antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* Nothing may widen the page past the screen: a wider layout viewport is
+     what makes fixed elements (the voice bar) drift off-screen on phones. */
+  html,
+  body {
+    overflow-x: clip;
   }
   ::selection {
     @apply bg-accent text-accent-ink;

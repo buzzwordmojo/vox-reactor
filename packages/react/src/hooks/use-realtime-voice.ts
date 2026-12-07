@@ -70,6 +70,8 @@ export interface UseRealtimeVoiceReturn {
   sendProactivePrompt: (promptText?: string) => void;
   /** Patch the live session (instructions, tools, voice settings…) mid-conversation */
   updateSession: (session: Record<string, unknown>) => void;
+  /** Add background context the model should know, without prompting a reply */
+  sendContext: (text: string) => void;
 
   error: string | null;
 }
@@ -334,6 +336,21 @@ export function useRealtimeVoice(
     [sendEvent]
   );
 
+  // Silent context (e.g. page announcements) — no response.create
+  const sendContext = useCallback(
+    (text: string) => {
+      sendEvent({
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: "user",
+          content: [{ type: "input_text", text }],
+        },
+      });
+    },
+    [sendEvent]
+  );
+
   // Clear history
   const clearConversationHistory = useCallback(() => {
     conversationRef.current.clear();
@@ -367,6 +384,7 @@ export function useRealtimeVoice(
     sendTextMessage,
     sendProactivePrompt,
     updateSession,
+    sendContext,
 
     error,
   };

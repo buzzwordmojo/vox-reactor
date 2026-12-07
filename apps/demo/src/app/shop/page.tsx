@@ -46,7 +46,7 @@ export default async function Shop({
               <div className="transition-transform group-hover:-translate-y-1">
                 <ProductTile product={p} />
               </div>
-              <div className="mt-3 flex items-baseline justify-between gap-2">
+              <div className="mt-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <h2 className="font-display text-lg font-semibold group-hover:text-accent">
                   {p.name}
                 </h2>

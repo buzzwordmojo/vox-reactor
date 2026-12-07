@@ -127,7 +127,7 @@ export default function FormsPage() {
           </div>
         </form>
 
-        <aside className="h-fit space-y-3 rounded-3xl border border-line bg-surface p-5 md:sticky md:top-24">
+        <aside aria-label="Required fields" className="order-first h-fit space-y-3 rounded-3xl border border-line bg-surface p-4 md:order-none md:sticky md:top-24 md:p-5">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display font-semibold">Required</h2>
             <span className="font-mono text-xs text-ink-2">
@@ -144,7 +144,7 @@ export default function FormsPage() {
               />
             ))}
           </div>
-          <ul className="space-y-1.5 text-sm">
+          <ul className="hidden space-y-1.5 text-sm md:block">
             {requiredFields.map((f) => {
               const done = !issueFor(f.key);
               return (
@@ -203,16 +203,21 @@ function Field({
         <label htmlFor={`input-${def.key}`} className="mb-1.5 flex items-baseline gap-1 text-sm font-medium">
           {def.label}
           {def.required ? (
-            <span className="text-red-600 dark:text-red-400" aria-label="required">*</span>
+            <span className="text-red-600 dark:text-red-400" aria-hidden>*</span>
           ) : (
-            <span className="text-xs font-normal text-ink-2">optional</span>
+            <span className="text-xs font-normal text-ink-2">(optional)</span>
           )}
-          {def.hint && <span className="ml-auto whitespace-nowrap text-xs font-normal text-ink-2">{def.hint}</span>}
+          {/* The hint is shown inside the label row but announced via aria-describedby, not as part of the name. */}
+          {def.hint && (
+            <span id={`hint-${def.key}`} aria-hidden className="ml-auto whitespace-nowrap text-xs font-normal text-ink-2">
+              {def.hint}
+            </span>
+          )}
         </label>
       )}
       {children}
       {flagged && message && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400">
+        <p id={`error-${def.key}`} className="mt-1.5 flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400">
           <AlertCircle className="size-3.5" /> {message}
         </p>
       )}
@@ -233,11 +238,17 @@ function Control({
 }) {
   const id = `input-${def.key}`;
   const border = flagged ? "border-red-500 ring-4 ring-red-500/15" : "border-line";
+  const aria = {
+    "aria-required": def.required || undefined,
+    "aria-invalid": flagged || undefined,
+    "aria-describedby":
+      [flagged ? `error-${def.key}` : "", def.hint ? `hint-${def.key}` : ""].filter(Boolean).join(" ") || undefined,
+  } as const;
 
   switch (def.kind) {
     case "select":
       return (
-        <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)} aria-invalid={flagged} className={`${inputBase} ${border}`}>
+        <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)} {...aria} className={`${inputBase} ${border}`}>
           <option value="">Choose…</option>
           {def.options!.map((o) => (
             <option key={o}>{o}</option>
@@ -246,7 +257,7 @@ function Control({
       );
     case "radio":
       return (
-        <div role="radiogroup" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label={def.label} className="flex flex-wrap gap-2">
           {def.options!.map((o) => (
             <button
               key={o}
@@ -265,7 +276,7 @@ function Control({
       );
     case "textarea":
       return (
-        <textarea id={id} rows={3} value={String(value)} onChange={(e) => onChange(e.target.value)} className={`${inputBase} ${border} resize-y`} />
+        <textarea id={id} rows={3} {...aria} value={String(value)} onChange={(e) => onChange(e.target.value)} className={`${inputBase} ${border} resize-y`} />
       );
     case "checkbox":
       return (
@@ -279,7 +290,7 @@ function Control({
             type="checkbox"
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
-            aria-invalid={flagged}
+            {...aria}
             className="size-4 accent-[var(--accent)]"
           />
           <span>
@@ -298,7 +309,7 @@ function Control({
           value={String(value)}
           placeholder={def.placeholder}
           onChange={(e) => onChange(e.target.value)}
-          aria-invalid={flagged}
+          {...aria}
           className={`${inputBase} ${border}`}
         />
       );

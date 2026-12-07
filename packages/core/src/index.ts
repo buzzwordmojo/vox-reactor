@@ -52,3 +52,24 @@ export type {
 // Idle
 export { IdleDetector } from "./idle/idle-detector";
 export type { IdleDetectorConfig } from "./idle/idle-detector";
+
+// Accessibility: read/operate pages via the accessibility tree; screen reader I/O
+export {
+  A11Y_TOOLS,
+  A11Y_TOOL_NAMES,
+  A11Y_INSTRUCTIONS,
+  runA11yTool,
+} from "./a11y/tools";
+export {
+  summarizePage,
+  findElements,
+  readSection,
+  describeElement,
+  accessibleName,
+  IGNORE_ATTR,
+  PRIVATE_ATTR,
+  CONFIRM_ATTR,
+} from "./a11y/snapshot";
+export type { A11yElement, A11yPageSummary, FindOptions } from "./a11y/snapshot";
+export { announce, observeLiveRegions } from "./a11y/live";
+export type { Politeness, LiveAnnouncement } from "./a11y/live";

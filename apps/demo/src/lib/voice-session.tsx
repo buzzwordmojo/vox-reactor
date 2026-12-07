@@ -12,6 +12,11 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  A11Y_INSTRUCTIONS,
+  A11Y_TOOLS,
+  announce,
+  observeLiveRegions,
+  runA11yTool,
   useIdleCoaching,
   useRealtimeVoice,
   type ToolResult,
@@ -20,9 +25,10 @@ import {
 import { useCart } from "./cart";
 import { useTheme, type Scheme } from "./theme";
 import { getProduct } from "./products";
-import { DOC_SECTIONS, ROUTES, systemInstructions } from "./voice-tools";
+import { DOC_SECTIONS, ROUTES, systemInstructions, tools as customTools } from "./voice-tools";
 import { FIELD_BY_KEY, useForm, validate, type FieldKey, type FormIssue } from "./form";
 import {
+  SCREEN_READER_INSTRUCTIONS,
   feedbackInstructions,
   playChime,
   welcomePrompt,
@@ -35,7 +41,33 @@ import {
  * In chime/silent modes these tools still get a spoken follow-up, because
  * their whole point is information the user asked for.
  */
-const ALWAYS_SPEAK = new Set(["getAppState", "checkForm"]);
+const ALWAYS_SPEAK = new Set([
+  "getAppState",
+  "checkForm",
+  "describePage",
+  "findElements",
+  "readSection",
+]);
+
+/** Kept in page-reading-only mode: session controls, not site knowledge. */
+const SESSION_TOOLS = new Set(["disconnect", "setFeedbackMode", "setWelcome"]);
+
+const GENERIC_PROMPT = `You are a voice assistant for whatever website the user is on. You know nothing about this site in advance: discover it with your page tools, then operate it for the user. Keep replies to one or two short sentences.`;
+
+const PAGE_TOOLS_NOTE = `You also have generic page tools (describePage, findElements, activateElement, setElementValue, focusElement, readSection). Prefer the specific tools above; use the page tools to answer questions about what is on screen, or for anything the specific tools don't cover.`;
+
+/** Assemble the tool list + prompt for the current settings. */
+function sessionConfig(opts: { pageReadingOnly: boolean; screenReader: boolean; mode: FeedbackMode }) {
+  const tools = opts.pageReadingOnly
+    ? [...A11Y_TOOLS, ...customTools.filter((t) => SESSION_TOOLS.has(t.name))]
+    : [...customTools, ...A11Y_TOOLS];
+  const parts = opts.pageReadingOnly
+    ? [GENERIC_PROMPT, A11Y_INSTRUCTIONS]
+    : [systemInstructions, PAGE_TOOLS_NOTE, A11Y_INSTRUCTIONS];
+  // Screen reader mode replaces the spoken/chime rules: the screen reader confirms.
+  parts.push(opts.screenReader ? SCREEN_READER_INSTRUCTIONS : feedbackInstructions(opts.mode));
+  return { tools, instructions: parts.join("\n\n") };
+}
 
 const summarize = (issues: FormIssue[]) =>
   issues.map((i) => (i.problem === "missing" ? i.label : `${i.label} (${i.message})`));
@@ -86,14 +118,19 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(1);
 
   // Tool handlers outlive renders; read the latest values through refs.
-  const live = useRef({ pathname, cart, theme, form, feedback });
-  live.current = { pathname, cart, theme, form, feedback };
+  const live = useRef({ pathname, cart, theme, form, feedback, connected: false });
+  live.current = { pathname, cart, theme, form, feedback, connected: live.current.connected };
 
   const disconnectRef = useRef<() => void>(() => {});
 
   const runTool = useCallback(
     async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
       const { pathname, cart, theme, form, feedback } = live.current;
+      const generic = await runA11yTool(name, args);
+      if (generic) return generic;
+      if (feedback.pageReadingOnly && !SESSION_TOOLS.has(name)) {
+        return { success: false, message: `${name} is off in page-reading-only mode; use the page tools.` };
+      }
       const toForms = () => {
         if (pathname !== "/forms") router.push("/forms");
       };
@@ -267,16 +304,16 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     [router]
   );
 
-  const voice = useRealtimeVoice({
-    shouldRespondAfterTool: (name, _args, result) => {
-      // setFeedbackMode itself always gets a word, so the switch is audible.
-      if (name === "setFeedbackMode" || name === "setWelcome") return true;
-      if (live.current.feedback.mode === "spoken") return true;
-      return !result.success || ALWAYS_SPEAK.has(name);
-    },
-    onToolCall: async (name, args) => {
+  // Every tool call, from the model or the debug hook, goes through here:
+  // run it, confirm it the way the current settings say, and log it.
+  const handleToolCall = useCallback(
+    async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
       const result = await runTool(name, args);
-      if (live.current.feedback.mode === "chime" && name !== "getAppState") {
+      const fb = live.current.feedback;
+      if (fb.screenReader) {
+        // Confirm through the user's own screen reader, in their voice and speed.
+        if (result.success && !ALWAYS_SPEAK.has(name)) announce(result.message);
+      } else if (fb.mode === "chime" && !ALWAYS_SPEAK.has(name)) {
         playChime(result.success);
       }
       setActivity((prev) =>
@@ -294,6 +331,21 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
       );
       return result;
     },
+    [runTool]
+  );
+
+  const voice = useRealtimeVoice({
+    shouldRespondAfterTool: (name, _args, result) => {
+      // setFeedbackMode itself always gets a word, so the switch is audible.
+      if (name === "setFeedbackMode" || name === "setWelcome") return true;
+      if (live.current.feedback.screenReader) {
+        // The screen reader announces actions; the model only speaks for answers and failures.
+        return !result.success || ALWAYS_SPEAK.has(name);
+      }
+      if (live.current.feedback.mode === "spoken") return true;
+      return !result.success || ALWAYS_SPEAK.has(name);
+    },
+    onToolCall: handleToolCall,
     onNotification: (msg, variant) => {
       if (variant === "success") toast.success(msg);
       else if (variant === "error") toast.error(msg);
@@ -302,15 +354,66 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
   });
 
   disconnectRef.current = voice.disconnect;
+  live.current.connected = voice.isConnected;
+  const connectRef = useRef(voice.connect);
+  connectRef.current = voice.connect;
 
-  // Push mode-specific instructions on connect and whenever the mode changes.
-  const { updateSession, isConnected } = voice;
+  // Push the tool set + prompt for the current settings, on connect and on change.
+  const { updateSession, isConnected, sendContext } = voice;
+  const { pageReadingOnly, screenReader } = feedback;
   useEffect(() => {
     if (!isConnected) return;
-    updateSession({
-      instructions: `${systemInstructions}\n\n${feedbackInstructions(feedback.mode)}`,
+    updateSession(sessionConfig({ pageReadingOnly, screenReader, mode: feedback.mode }));
+  }, [isConnected, feedback.mode, pageReadingOnly, screenReader, updateSession]);
+
+  // Relay what the page announces (alerts, status regions) so the model knows
+  // about errors and changes it didn't cause. Vox's own UI is data-vox-ignore.
+  useEffect(() => {
+    if (!isConnected) return;
+    return observeLiveRegions(({ text, politeness }) => {
+      sendContext(`[Page announcement (${politeness}): ${text}]`);
     });
-  }, [isConnected, feedback.mode, updateSession]);
+  }, [isConnected, sendContext]);
+
+  // Tell screen reader users what the voice session is doing.
+  const prevState = useRef(voice.connectionState);
+  useEffect(() => {
+    const prev = prevState.current;
+    prevState.current = voice.connectionState;
+    if (prev === voice.connectionState) return;
+    if (voice.connectionState === "connecting") announce("Starting voice…");
+    else if (voice.connectionState === "connected") announce("Voice on. Listening.");
+    else if (voice.connectionState === "error") announce(`Voice couldn't start. ${voice.error ?? ""}`, "assertive");
+    else if (prev === "connected") announce("Voice off.");
+  }, [voice.connectionState, voice.error]);
+
+  // Debug aid: with localStorage["vox-debug"] set, window.voxDebug.run(name, args)
+  // executes any tool exactly as the model would — handy for testing without a mic.
+  useEffect(() => {
+    if (localStorage.getItem("vox-debug") !== "1") return;
+    (window as unknown as { voxDebug: unknown }).voxDebug = {
+      run: (name: string, args: Record<string, unknown> = {}) => handleToolCall(name, args),
+      config: () =>
+        sessionConfig({
+          pageReadingOnly: live.current.feedback.pageReadingOnly,
+          screenReader: live.current.feedback.screenReader,
+          mode: live.current.feedback.mode,
+        }),
+    };
+  }, [handleToolCall]);
+
+  // Alt+Shift+V toggles voice from anywhere — no hunting for the mic button.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.code === "KeyV") {
+        e.preventDefault();
+        if (live.current.connected) disconnectRef.current();
+        else void connectRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Session cap with a visible countdown.
   const [remainingMs, setRemainingMs] = useState<number | null>(null);

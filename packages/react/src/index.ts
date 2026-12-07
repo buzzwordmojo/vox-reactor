@@ -45,3 +45,19 @@ export type {
   VoiceAssistantStatus,
   VadConfig,
 } from "@vox-reactor/core";
+
+export {
+  A11Y_TOOLS,
+  A11Y_TOOL_NAMES,
+  A11Y_INSTRUCTIONS,
+  runA11yTool,
+  summarizePage,
+  findElements,
+  readSection,
+  announce,
+  observeLiveRegions,
+  IGNORE_ATTR,
+  PRIVATE_ATTR,
+  CONFIRM_ATTR,
+} from "@vox-reactor/core";
+export type { A11yElement, A11yPageSummary, LiveAnnouncement } from "@vox-reactor/core";

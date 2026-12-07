@@ -52,7 +52,7 @@ export default function CartPage() {
               const p = getProduct(line.slug);
               if (!p) return null;
               return (
-                <li key={`${line.slug}-${line.color}`} className="flex items-center gap-4 p-4">
+                <li key={`${line.slug}-${line.color}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
                   <div className="w-16 shrink-0">
                     <ProductTile product={p} />
                   </div>
@@ -62,32 +62,32 @@ export default function CartPage() {
                     </Link>
                     <p className="text-sm capitalize text-ink-2">{line.color}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="order-last flex items-center gap-2 sm:order-none">
                     <button
                       onClick={() => setQuantity(line.slug, line.quantity - 1)}
-                      aria-label="One fewer"
-                      className="grid size-7 place-items-center rounded-full border border-line"
+                      aria-label={`One fewer ${p.name}`}
+                      className="grid size-9 place-items-center rounded-full border border-line sm:size-7"
                     >
                       <Minus className="size-3" />
                     </button>
-                    <span className="w-5 text-center tabular-nums">{line.quantity}</span>
+                    <span className="w-5 text-center tabular-nums" aria-label={`Quantity ${line.quantity}`}>{line.quantity}</span>
                     <button
                       onClick={() => setQuantity(line.slug, line.quantity + 1)}
-                      aria-label="One more"
-                      className="grid size-7 place-items-center rounded-full border border-line"
+                      aria-label={`One more ${p.name}`}
+                      className="grid size-9 place-items-center rounded-full border border-line sm:size-7"
                     >
                       <Plus className="size-3" />
                     </button>
                   </div>
-                  <span className="w-20 text-right tabular-nums">
+                  <span className="order-last ml-auto w-20 text-right tabular-nums sm:order-none sm:ml-0">
                     {formatPrice(p.price * line.quantity)}
                   </span>
                   <button
                     onClick={() => remove(line.slug)}
                     aria-label={`Remove ${p.name}`}
-                    className="text-ink-2 hover:text-ink"
+                    className="grid size-9 place-items-center text-ink-2 hover:text-ink"
                   >
-                    <X className="size-4" />
+                    <X aria-hidden className="size-4" />
                   </button>
                 </li>
               );

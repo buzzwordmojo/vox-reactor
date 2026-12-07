@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { Providers } from "./providers";
@@ -23,6 +23,16 @@ export const metadata: Metadata = {
     "A live demo of Vox Reactor, a React library for driving web apps by voice.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#121110" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -40,9 +50,14 @@ export default function RootLayout({
       <body className="min-h-screen font-sans">
         <Providers>
           <SiteHeader />
-          <main className="mx-auto max-w-6xl px-5 pb-48 pt-10">{children}</main>
+          <main id="content" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-44 pt-6 outline-none sm:px-5 sm:pb-48 sm:pt-10">
+            {children}
+          </main>
           <VoiceBar />
-          <Toaster position="top-center" richColors closeButton />
+          {/* Our own toasts echo tool results; keep them out of the live-region relay. */}
+          <div data-vox-ignore>
+            <Toaster position="top-center" richColors closeButton />
+          </div>
         </Providers>
       </body>
     </html>

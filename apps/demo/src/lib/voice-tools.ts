@@ -13,6 +13,7 @@ export const DOC_SECTIONS = [
   "token-route",
   "tools",
   "hooks",
+  "screen-readers",
 ] as const;
 
 const fn = (

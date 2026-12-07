@@ -9,6 +9,7 @@ const SECTIONS = [
   { id: "token-route", label: "Token route" },
   { id: "tools", label: "Tools" },
   { id: "hooks", label: "Hooks" },
+  { id: "screen-readers", label: "Screen readers" },
 ];
 
 function Code({ children }: { children: string }) {
@@ -147,6 +148,38 @@ voice.interruptSpeech();  // barge in`}</Code>
             after silence), <code className="font-mono">useConversation</code> and
             <code className="ml-1 font-mono">useVadVoice</code> for a record-then-process
             flow.
+          </p>
+        </Section>
+        <Section id="screen-readers" title="Screen readers & any page">
+          <p className="text-ink-2">
+            The page tools read your app the way a screen reader does: landmarks, headings, roles,
+            accessible names, and states like required, invalid and expanded. Add them and the
+            assistant can describe and operate any well-annotated page, with no tool code of your
+            own. Good ARIA is the whole API.
+          </p>
+          <Code>{`
+import { A11Y_TOOLS, A11Y_INSTRUCTIONS, runA11yTool } from "@vox-reactor/react";
+
+const config = {
+  tools: [...A11Y_TOOLS, ...myTools],
+  systemInstructions: myPrompt + "\n\n" + A11Y_INSTRUCTIONS,
+};
+
+useRealtimeVoice({
+  onToolCall: async (name, args) =>
+    (await runA11yTool(name, args)) ?? myHandler(name, args),
+});`}</Code>
+          <p className="text-ink-2">
+            For screen reader users, <code className="font-mono">announce(text)</code> speaks through
+            their own screen reader (an aria-live region) instead of over it, and{" "}
+            <code className="font-mono">observeLiveRegions()</code> lets the model hear your alerts
+            and status messages. Mark your voice UI <code className="font-mono">data-vox-ignore</code>,
+            keep sensitive fields out with <code className="font-mono">data-vox-private</code>, and
+            require spoken confirmation with <code className="font-mono">data-vox-confirm</code>.
+          </p>
+          <p className="text-ink-2">
+            Try it here: turn on <strong>Page-reading only</strong> in Settings and this site’s own
+            tools switch off. Everything still works through the page itself.
           </p>
         </Section>
       </div>

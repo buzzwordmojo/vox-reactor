@@ -698,3 +698,40 @@ vox-reactor/
 └── apps/
     └── demo/              # Reference Next.js app (copy/adapt the VoiceBar)
 ```
+
+
+## Screen readers and zero-config page control
+
+`@vox-reactor/core` ships generic page tools that work from the accessibility tree, so the model can read and drive any well-annotated page without app-specific tools:
+
+| Tool | What it does |
+|---|---|
+| `describePage` | Title, landmarks, heading outline, control counts, alerts, current focus |
+| `findElements` | Interactive elements with role, accessible name, value, states (`required`, `invalid`, `checked`, `expanded`…) and linked error text; each has a `ref` |
+| `activateElement` | Click by ref. Anything marked `data-vox-confirm`, or named like delete/pay/purchase, needs `confirmed: true` |
+| `setElementValue` | Type into fields, pick select options by text, set checkboxes (works with React controlled inputs) |
+| `focusElement` | Move focus so the user's screen reader reads it |
+| `readSection` | Text under a heading or landmark |
+
+```ts
+import { A11Y_TOOLS, A11Y_INSTRUCTIONS, runA11yTool } from "@vox-reactor/react";
+
+tools: [...A11Y_TOOLS, ...myTools]
+systemInstructions: myPrompt + "\n\n" + A11Y_INSTRUCTIONS
+onToolCall: async (name, args) => (await runA11yTool(name, args)) ?? myHandler(name, args)
+```
+
+Screen reader I/O:
+
+- `announce(text, "polite" | "assertive")` speaks through the user's own screen reader via a hidden aria-live region, so confirmations arrive in their voice and at their speed.
+- `observeLiveRegions(cb)` reports what the page announces (alerts, status regions) so the model knows about errors it didn't cause. Pair with the hook's `sendContext(text)`, which adds context without prompting a reply.
+
+Attributes: `data-vox-ignore` (never read; put it on your voice UI), `data-vox-private` (listed, values never sent; password and `cc-*` fields are private automatically), `data-vox-confirm` (requires spoken confirmation).
+
+Privacy note: page text you expose this way is sent to the realtime model provider.
+
+## Other hook options
+
+- `shouldRespondAfterTool(name, args, result)`: return `false` to keep the model quiet after an action (for chime or silent confirmation UIs).
+- `updateSession(partial)`: change instructions or tools mid-conversation.
+- `sendContext(text)`: add background context without triggering a response.

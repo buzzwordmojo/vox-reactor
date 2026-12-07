@@ -123,7 +123,68 @@ export default function Settings() {
         </p>
       </section>
 
+      <section aria-labelledby="a11y-heading" className="rounded-3xl border border-line bg-surface p-6">
+        <h2 id="a11y-heading" className="font-display text-xl font-semibold">Accessibility</h2>
+        <p className="mt-1 text-sm text-ink-2">
+          Press <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-xs">Alt</kbd>{" "}
+          + <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-xs">Shift</kbd>{" "}
+          + <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-xs">V</kbd> anywhere to
+          turn voice on or off.
+        </p>
+        <div className="mt-4 space-y-3">
+          <Switch
+            label="Screen reader mode"
+            description="Actions are confirmed by your own screen reader, in your voice and speed, instead of the assistant speaking over it. The assistant only talks to answer you or ask a question."
+            checked={feedback.screenReader}
+            onChange={feedback.setScreenReader}
+          />
+          <Switch
+            label="Page-reading only"
+            description="Turns off every tool written for this site. The assistant has to read the page through its accessibility tree, like a screen reader, and operate it from there. It shows Vox Reactor working on a site it knows nothing about."
+            checked={feedback.pageReadingOnly}
+            onChange={feedback.setPageReadingOnly}
+          />
+        </div>
+        <p className="mt-3 text-xs text-ink-2">Changes apply immediately, even mid-conversation.</p>
+      </section>
+
       <TrySaying phrases={["Make it teal", "Just chime from now on", "Skip the welcome next time"]} />
     </div>
+  );
+}
+
+function Switch({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-start gap-4 rounded-2xl border border-line p-4 text-left hover:border-ink-2"
+    >
+      <span
+        aria-hidden
+        className={`mt-0.5 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+          checked ? "bg-accent" : "bg-line"
+        }`}
+      >
+        <span
+          className={`size-5 rounded-full bg-surface shadow transition-transform ${checked ? "translate-x-4" : ""}`}
+        />
+      </span>
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="mt-0.5 block text-sm text-ink-2">{description}</span>
+      </span>
+    </button>
   );
 }

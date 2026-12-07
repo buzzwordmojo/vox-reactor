@@ -60,7 +60,7 @@ export function VoiceBar() {
     : v.connectionState === "error"
       ? "Couldn't connect"
       : !v.isConnected
-        ? "Tap the mic and talk to this site"
+        ? "Tap the mic to talk"
         : v.userIsSpeaking
           ? "Listening…"
           : v.isSpeaking
@@ -80,7 +80,12 @@ export function VoiceBar() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-4">
+    <div
+      data-vox-ignore
+      role="region"
+      aria-label="Voice assistant"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
+    >
       <div className="pointer-events-auto mx-auto max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl shadow-black/10">
         {open && (
           <div className="border-b border-line">
@@ -98,7 +103,7 @@ export function VoiceBar() {
               ))}
             </div>
 
-            <div ref={scrollRef} className="max-h-60 overflow-y-auto px-4 py-3 text-sm">
+            <div ref={scrollRef} id="vox-panel" className="max-h-[40vh] overflow-y-auto px-4 py-3 text-sm sm:max-h-60">
               {tab === "activity" ? (
                 v.activity.length === 0 ? (
                   <p className="text-ink-2">
@@ -153,7 +158,7 @@ export function VoiceBar() {
               <button
                 onClick={send}
                 aria-label="Send"
-                className="grid size-9 place-items-center rounded-full bg-accent text-accent-ink"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"
               >
                 <Send className="size-4" />
               </button>
@@ -161,12 +166,15 @@ export function VoiceBar() {
           </div>
         )}
 
-        <div className="flex items-center gap-4 p-3 pr-4">
+        <div className="flex items-center gap-2 p-2 sm:gap-4 sm:p-3 sm:pr-4">
           <button
             onClick={v.isConnected ? v.disconnect : () => void v.connect()}
             disabled={connecting}
             aria-label={v.isConnected ? "Stop voice" : "Start voice"}
-            className="relative grid size-14 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform hover:scale-105 disabled:opacity-60"
+            aria-pressed={v.isConnected}
+            aria-keyshortcuts="Alt+Shift+V"
+            title="Voice (Alt+Shift+V)"
+            className="relative grid size-12 shrink-0 sm:size-14 place-items-center rounded-full bg-accent text-accent-ink transition-transform hover:scale-105 disabled:opacity-60"
           >
             {v.isConnected && (v.userIsSpeaking || v.isSpeaking) && (
               <span className="mic-ring absolute inset-0 rounded-full bg-accent" />
@@ -183,9 +191,9 @@ export function VoiceBar() {
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-sm font-medium">
+            <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
               <span
-                className={`size-2 rounded-full ${
+                className={`size-2 shrink-0 rounded-full ${
                   v.isConnected
                     ? v.userIsSpeaking
                       ? "animate-pulse bg-red-500"
@@ -195,7 +203,7 @@ export function VoiceBar() {
                       : "bg-ink-2/40"
                 }`}
               />
-              {status}
+              <span className="truncate">{status}</span>
               {v.remainingMs !== null && (
                 <span className="ml-auto font-mono text-xs text-ink-2">
                   {formatClock(v.remainingMs)}
@@ -211,7 +219,7 @@ export function VoiceBar() {
             <button
               onClick={v.interruptSpeech}
               aria-label="Interrupt"
-              className="grid size-9 place-items-center rounded-full border border-line hover:bg-paper"
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-paper sm:size-9"
             >
               <Square className="size-3.5" />
             </button>
@@ -220,14 +228,16 @@ export function VoiceBar() {
             onClick={cycleMode}
             aria-label={`Action feedback: ${modeLabel}. Click to change.`}
             title={`Action feedback: ${modeLabel}`}
-            className="grid size-9 place-items-center rounded-full border border-line hover:bg-paper"
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-paper sm:size-9"
           >
             <ModeIcon className="size-4" />
           </button>
           <button
             onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="vox-panel"
             aria-label={open ? "Collapse panel" : "Expand panel"}
-            className="grid size-9 place-items-center rounded-full border border-line hover:bg-paper"
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-paper sm:size-9"
           >
             <ChevronUp className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
           </button>
