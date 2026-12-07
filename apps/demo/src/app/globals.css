@@ -1,32 +1,53 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg: #0a0a0a;
-  --fg: #ededed;
-  --accent: #ff6b35;
-  --muted: #666;
-  --card-bg: #1a1a1a;
-  --border: #333;
+  --accent: #f2542d;
+  --accent-ink: #ffffff;
+  --paper: #f7f4ee;
+  --surface: #ffffff;
+  --ink: #1b1a17;
+  --ink-2: #5d5a53;
+  --line: #e4ded3;
 }
 
-body {
-  font-family: system-ui, -apple-system, sans-serif;
-  background: var(--bg);
-  color: var(--fg);
-  min-height: 100vh;
+/* data-theme, not a class: React owns <html className> and resets it on hydration */
+[data-theme="dark"] {
+  --paper: #121110;
+  --surface: #1c1b19;
+  --ink: #f1ede6;
+  --ink-2: #a39e94;
+  --line: #2f2d29;
 }
 
-a {
-  color: var(--accent);
-  text-decoration: none;
+/* Tokens -> named utilities: bg-paper, text-ink-2, border-line, bg-accent… */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --font-display: var(--font-display-face), ui-sans-serif, system-ui;
+  --font-sans: var(--font-body-face), ui-sans-serif, system-ui;
+  --font-mono: var(--font-mono-face), ui-monospace, monospace;
 }
 
-a:hover {
-  text-decoration: underline;
+@layer base {
+  html {
+    @apply bg-paper text-ink antialiased;
+  }
+  ::selection {
+    @apply bg-accent text-accent-ink;
+  }
+}
+
+@keyframes ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.mic-ring {
+  animation: ring 1.4s ease-out infinite;
 }

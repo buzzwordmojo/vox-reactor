@@ -52,6 +52,8 @@ export function createRealtimeEventHandler(
         callbacks.onAssistantSpeakingChange(true);
         break;
 
+      // GA names (OpenAI) first, beta names kept for xAI compatibility
+      case "response.output_audio.delta":
       case "response.audio.delta": {
         const audioBase64 = event.delta as string;
         if (audioBase64) {
@@ -60,6 +62,7 @@ export function createRealtimeEventHandler(
         break;
       }
 
+      case "response.output_audio_transcript.delta":
       case "response.audio_transcript.delta": {
         const delta = event.delta as string;
         if (delta) {
@@ -86,7 +89,10 @@ export function createRealtimeEventHandler(
                 | undefined;
               if (content) {
                 for (const c of content) {
-                  if (c.type === "audio" && c.transcript) {
+                  if (
+                    (c.type === "output_audio" || c.type === "audio") &&
+                    c.transcript
+                  ) {
                     callbacks.onAssistantTranscript(c.transcript as string);
                   }
                 }

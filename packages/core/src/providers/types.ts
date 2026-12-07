@@ -18,8 +18,11 @@ export interface RealtimeSessionConfig {
   vadThreshold?: number;
   /** Silence duration before end-of-turn (ms). Default: 800 */
   silenceDurationMs?: number;
-  /** Transcription model. Default: "whisper-1" */
-  transcriptionModel?: string;
+  /**
+   * Input transcription model. Default: "gpt-4o-mini-transcribe".
+   * Pass null to disable user-speech transcription entirely.
+   */
+  transcriptionModel?: string | null;
 }
 
 export type RealtimeEventHandler = (event: Record<string, unknown>) => void;

@@ -1,48 +1,69 @@
-import Link from "next/link";
+"use client";
+
+import { Check, Moon, Sun } from "lucide-react";
+import { TrySaying } from "@/components/try-saying";
+import { ACCENT_PRESETS, useTheme } from "@/lib/theme";
+
+const SWATCH: Record<string, string> = {
+  Ember: "bg-[#f2542d]",
+  Cobalt: "bg-[#2563eb]",
+  Fern: "bg-[#16a34a]",
+  Plum: "bg-[#9333ea]",
+  Saffron: "bg-[#eab308]",
+  Ink: "bg-[#111827]",
+};
 
 export default function Settings() {
-  return (
-    <main style={{ padding: "40px 20px", paddingBottom: "200px" }}>
-      <h1 style={{ fontSize: "32px", fontWeight: 700, marginBottom: "8px" }}>
-        Settings
-      </h1>
-      <p style={{ color: "var(--muted)", marginBottom: "24px" }}>
-        This is the settings page. Try saying &quot;go home&quot; or
-        &quot;navigate to about&quot;.
-      </p>
+  const { accent, scheme, setAccent, setScheme } = useTheme();
 
-      <div
-        style={{
-          background: "var(--card-bg)",
-          borderRadius: "12px",
-          padding: "24px",
-          border: "1px solid var(--border)",
-        }}
-      >
-        <h2
-          style={{ fontSize: "18px", fontWeight: 600, marginBottom: "12px" }}
-        >
-          Voice Settings
-        </h2>
-        <div
-          style={{
-            display: "grid",
-            gap: "12px",
-            color: "var(--muted)",
-            fontSize: "14px",
-          }}
-        >
-          <div>Provider: OpenAI (WebRTC)</div>
-          <div>Voice: Echo</div>
-          <div>Idle Timeout: 30s</div>
-          <div>Auto-fallback: Disabled</div>
-        </div>
+  return (
+    <div className="max-w-2xl space-y-10">
+      <div>
+        <h1 className="font-display text-4xl font-bold tracking-tight">Settings</h1>
+        <p className="mt-2 text-ink-2">
+          Everything here can be changed by voice, including colours that aren’t in
+          the list. Try “make it teal” or “use hot pink”.
+        </p>
       </div>
 
-      <nav style={{ marginTop: "24px", display: "flex", gap: "16px" }}>
-        <Link href="/">Home</Link>
-        <Link href="/about">About</Link>
-      </nav>
-    </main>
+      <section className="rounded-3xl border border-line bg-surface p-6">
+        <h2 className="font-display text-xl font-semibold">Accent colour</h2>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {ACCENT_PRESETS.map((p) => (
+            <button
+              key={p.name}
+              onClick={() => setAccent(p.value)}
+              aria-label={p.name}
+              className={`grid size-11 place-items-center rounded-full text-white ring-offset-2 ring-offset-surface ${SWATCH[p.name]} ${
+                accent === p.value ? "ring-2 ring-ink" : ""
+              }`}
+            >
+              {accent === p.value && <Check className="size-4" />}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 font-mono text-xs text-ink-2">current: {accent}</p>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface p-6">
+        <h2 className="font-display text-xl font-semibold">Appearance</h2>
+        <div className="mt-4 inline-flex rounded-full border border-line p-1">
+          {(["light", "dark"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => setScheme(s)}
+              className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm capitalize ${
+                scheme === s ? "bg-ink text-paper" : "text-ink-2"
+              }`}
+            >
+              {s === "light" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {s}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <TrySaying phrases={["Make it teal", "Switch to dark mode", "Go back to the orange"]} />
+    </div>
   );
 }

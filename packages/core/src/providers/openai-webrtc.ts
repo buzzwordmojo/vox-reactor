@@ -11,6 +11,9 @@ import type {
 /** Gain level when "muted" — low enough to suppress echo, high enough for barge-in */
 const ATTENUATED_GAIN = 0.15;
 
+/** whisper-1 is retired; this is the GA realtime transcription model */
+const DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
+
 export class OpenAiWebRtcProvider implements RealtimeProvider {
   readonly name = "openai" as const;
 
@@ -79,24 +82,37 @@ export class OpenAiWebRtcProvider implements RealtimeProvider {
 
     return new Promise<void>((resolve, reject) => {
       dc.onopen = () => {
+        // GA session shape: audio settings nest under audio.input /
+        // audio.output and `modalities` became `output_modalities`.
+        // The model is NOT set here — it is bound to the ephemeral token
+        // when the server mints it (POST /v1/realtime/client_secrets).
+        const transcriptionModel =
+          config.transcriptionModel === undefined
+            ? DEFAULT_TRANSCRIPTION_MODEL
+            : config.transcriptionModel;
         dc.send(
           JSON.stringify({
             type: "session.update",
             session: {
-              modalities: ["audio", "text"],
+              type: "realtime",
+              output_modalities: ["audio"],
               instructions: config.instructions,
               tools: config.tools,
               tool_choice: "auto",
-              turn_detection: {
-                type: "server_vad",
-                threshold: config.vadThreshold ?? 0.5,
-                prefix_padding_ms: 300,
-                silence_duration_ms: config.silenceDurationMs ?? 800,
+              audio: {
+                input: {
+                  turn_detection: {
+                    type: "server_vad",
+                    threshold: config.vadThreshold ?? 0.5,
+                    prefix_padding_ms: 300,
+                    silence_duration_ms: config.silenceDurationMs ?? 800,
+                  },
+                  ...(transcriptionModel
+                    ? { transcription: { model: transcriptionModel } }
+                    : {}),
+                },
+                output: { voice: config.voice ?? "echo" },
               },
-              input_audio_transcription: {
-                model: config.transcriptionModel ?? "whisper-1",
-              },
-              voice: config.voice ?? "echo",
             },
           })
         );
@@ -124,8 +140,10 @@ export class OpenAiWebRtcProvider implements RealtimeProvider {
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
 
+          // GA SDP exchange. The beta shape (POST /v1/realtime?model=) was
+          // removed; the model rides on the ephemeral token, so no query.
           const response = await fetch(
-            "https://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2024-12-17",
+            "https://api.openai.com/v1/realtime/calls",
             {
               method: "POST",
               headers: {
