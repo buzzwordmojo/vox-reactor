@@ -2,15 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
+  BellOff,
   ChevronUp,
   Loader2,
   Mic,
   MicOff,
   Send,
   Square,
+  Volume2,
   Wrench,
 } from "lucide-react";
 import { useVoiceSession } from "@/lib/voice-session";
+import { FEEDBACK_MODES, useFeedback } from "@/lib/feedback";
+
+const MODE_ICON = { spoken: Volume2, chime: Bell, silent: BellOff };
 
 type Tab = "conversation" | "activity";
 
@@ -21,6 +27,13 @@ function formatClock(ms: number): string {
 
 export function VoiceBar() {
   const v = useVoiceSession();
+  const feedback = useFeedback();
+  const ModeIcon = MODE_ICON[feedback.mode];
+  const modeLabel = FEEDBACK_MODES.find((m) => m.id === feedback.mode)!.label;
+  const cycleMode = () => {
+    const order = FEEDBACK_MODES.map((m) => m.id);
+    feedback.setMode(order[(order.indexOf(feedback.mode) + 1) % order.length]);
+  };
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("activity");
   const [draft, setDraft] = useState("");
@@ -203,6 +216,14 @@ export function VoiceBar() {
               <Square className="size-3.5" />
             </button>
           )}
+          <button
+            onClick={cycleMode}
+            aria-label={`Action feedback: ${modeLabel}. Click to change.`}
+            title={`Action feedback: ${modeLabel}`}
+            className="grid size-9 place-items-center rounded-full border border-line hover:bg-paper"
+          >
+            <ModeIcon className="size-4" />
+          </button>
           <button
             onClick={() => setOpen((o) => !o)}
             aria-label={open ? "Collapse panel" : "Expand panel"}

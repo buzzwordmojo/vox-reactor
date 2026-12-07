@@ -1,0 +1,94 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+/**
+ * How the assistant confirms an action it just took.
+ *  spoken — a two-to-four-word spoken confirmation
+ *  chime  — a soft tone; the assistant stays quiet
+ *  silent — nothing; the screen change is the confirmation
+ * In chime and silent modes it still speaks to answer questions, ask for
+ * missing information, or report a failure.
+ */
+export type FeedbackMode = "spoken" | "chime" | "silent";
+
+export const FEEDBACK_MODES: { id: FeedbackMode; label: string; blurb: string }[] = [
+  { id: "spoken", label: "Spoken", blurb: "A quick “Done.” after each action" },
+  { id: "chime", label: "Chime", blurb: "A soft tone, no talking" },
+  { id: "silent", label: "Silent", blurb: "No sound; just watch it happen" },
+];
+
+const STORAGE_KEY = "vox-demo-feedback";
+
+interface FeedbackApi {
+  mode: FeedbackMode;
+  setMode: (mode: FeedbackMode) => void;
+}
+
+const FeedbackContext = createContext<FeedbackApi | null>(null);
+
+export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const [mode, setModeState] = useState<FeedbackMode>("spoken");
+
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "spoken" || saved === "chime" || saved === "silent") setModeState(saved);
+  }, []);
+
+  const setMode = useCallback((next: FeedbackMode) => {
+    setModeState(next);
+    localStorage.setItem(STORAGE_KEY, next);
+  }, []);
+
+  const value = useMemo(() => ({ mode, setMode }), [mode, setMode]);
+  return <FeedbackContext.Provider value={value}>{children}</FeedbackContext.Provider>;
+}
+
+export function useFeedback(): FeedbackApi {
+  const ctx = useContext(FeedbackContext);
+  if (!ctx) throw new Error("useFeedback must be used inside <FeedbackProvider>");
+  return ctx;
+}
+
+/** What to add to the system prompt for each mode. */
+export function feedbackInstructions(mode: FeedbackMode): string {
+  if (mode === "spoken") {
+    return `Action feedback: SPOKEN. After an action, confirm in two to four words ("Done.", "Added two.", "Opened it."). Never announce an action before taking it, never say "doing that now", and never restate what is already visible on screen.`;
+  }
+  const how = mode === "chime" ? "a chime sound" : "the screen changing";
+  return `Action feedback: ${mode.toUpperCase()}. The user hears ${how} when an action succeeds, so say NOTHING around actions: no preamble, no confirmation, just call the tool. Speak only to answer a question, to ask for information you need, or when a tool fails. If you are about to say "done", "okay" or "sure", stay silent instead.`;
+}
+
+let ctx: AudioContext | null = null;
+
+/** Two quick sine notes: up for success, down for failure. */
+export function playChime(ok = true): void {
+  try {
+    ctx ??= new AudioContext();
+    const now = ctx.currentTime;
+    const notes = ok ? [880, 1318.5] : [440, 330];
+    notes.forEach((freq, i) => {
+      const osc = ctx!.createOscillator();
+      const gain = ctx!.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t = now + i * 0.09;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.12, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      osc.connect(gain).connect(ctx!.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  } catch {
+    // Audio unavailable; the visual change still confirms the action.
+  }
+}

@@ -7,6 +7,8 @@ import {
   type VoxReactorConfig,
 } from "@vox-reactor/react";
 import { CartProvider } from "@/lib/cart";
+import { FeedbackProvider } from "@/lib/feedback";
+import { FormProvider } from "@/lib/form";
 import { ThemeProvider } from "@/lib/theme";
 import { VoiceSessionProvider } from "@/lib/voice-session";
 import { systemInstructions, tools } from "@/lib/voice-tools";
@@ -41,7 +43,11 @@ export function Providers({ children }: { children: ReactNode }) {
     <VoxReactorProvider config={config}>
       <ThemeProvider>
         <CartProvider>
-          <VoiceSessionProvider>{children}</VoiceSessionProvider>
+          <FormProvider>
+            <FeedbackProvider>
+              <VoiceSessionProvider>{children}</VoiceSessionProvider>
+            </FeedbackProvider>
+          </FormProvider>
         </CartProvider>
       </ThemeProvider>
     </VoxReactorProvider>

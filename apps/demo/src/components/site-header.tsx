@@ -8,6 +8,7 @@ import { useCart } from "@/lib/cart";
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
+  { href: "/forms", label: "Forms" },
   { href: "/docs", label: "Docs" },
   { href: "/settings", label: "Settings" },
 ];

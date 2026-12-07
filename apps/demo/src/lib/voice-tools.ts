@@ -3,8 +3,9 @@ import {
   type ToolDefinition,
 } from "@vox-reactor/react";
 import { CATEGORIES, PRODUCTS, formatPrice } from "./products";
+import { FIELDS } from "./form";
 
-export const ROUTES = ["/", "/shop", "/cart", "/docs", "/settings"] as const;
+export const ROUTES = ["/", "/shop", "/cart", "/forms", "/docs", "/settings"] as const;
 
 export const DOC_SECTIONS = [
   "install",
@@ -27,6 +28,18 @@ const fn = (
 });
 
 const slugs = PRODUCTS.map((p) => p.slug);
+const fieldKeys = FIELDS.map((f) => f.key);
+
+const formFieldProps = Object.fromEntries(
+  FIELDS.map((f) => [
+    f.key,
+    f.kind === "checkbox"
+      ? { type: "boolean", description: f.label }
+      : f.options
+        ? { type: "string", enum: f.options, description: f.label }
+        : { type: "string", description: f.label + (f.hint ? ` (${f.hint})` : "") },
+  ])
+);
 
 export const tools: ToolDefinition[] = [
   createNavigationTool({
@@ -40,6 +53,9 @@ export const tools: ToolDefinition[] = [
       documentation: "/docs",
       "how it works": "/docs",
       preferences: "/settings",
+      "the form": "/forms",
+      registration: "/forms",
+      "sign up": "/forms",
     },
   }),
   fn(
@@ -85,6 +101,33 @@ export const tools: ToolDefinition[] = [
     "Read the current page, cart contents and theme. Call this before answering questions about what is on screen or in the cart."
   ),
   fn(
+    "fillForm",
+    "Fill in one or more fields of the workshop registration form (opens /forms if needed). Include only fields the user actually gave you. The result lists what is still missing.",
+    { fields: { type: "object", properties: formFieldProps, additionalProperties: false } },
+    ["fields"]
+  ),
+  fn(
+    "checkForm",
+    "Highlight every required field that is still empty or invalid on the registration form, and return the list. Use when the user asks what is missing or what is left."
+  ),
+  fn(
+    "submitForm",
+    "Submit the registration form. If required fields are missing it highlights them and returns them instead — then tell the user what is still needed."
+  ),
+  fn("clearForm", "Clear every field on the registration form."),
+  fn(
+    "focusField",
+    "Scroll to a form field and put the cursor in it, e.g. so the user can type it themselves.",
+    { field: { type: "string", enum: fieldKeys } },
+    ["field"]
+  ),
+  fn(
+    "setFeedbackMode",
+    "Change how actions are confirmed: spoken (short spoken confirmation), chime (a tone, no talking), or silent (no sound).",
+    { mode: { type: "string", enum: ["spoken", "chime", "silent"] } },
+    ["mode"]
+  ),
+  fn(
     "scrollToSection",
     "Scroll the docs page to a section (navigates to /docs first if needed), or scroll the current page to the top or bottom.",
     { section: { type: "string", enum: ["top", "bottom", ...DOC_SECTIONS] } },
@@ -124,12 +167,22 @@ const catalog = PRODUCTS.map(
 
 export const systemInstructions = `You are the voice guide for the Vox Reactor demo site. Vox Reactor is a React library that lets people drive a web app by talking to it; this site exists to show that off.
 
-The site has a small pretend shop called Parcel & Pine, plus docs and settings pages. You control the site through your tools. Act first, then confirm in a few words: "Done — opened the Brass Pen." Never describe a tool call instead of making it.
+The site has a small pretend shop called Parcel & Pine, a registration form, plus docs and settings pages. You control the site through your tools. Never describe a tool call instead of making it.
 
-Pages: / (home), /shop (catalog), /cart, /docs (how to use the library), /settings (theme).
+Pages: / (home), /shop (catalog), /cart, /forms (workshop registration form), /docs (how to use the library), /settings (theme and feedback mode).
 
 Catalog:
 ${catalog}
+
+Registration form fields (* = required):
+${FIELDS.map((f) => `- ${f.key}${f.required ? " *" : ""}: ${f.label}${f.options ? ` — one of ${f.options.join(" / ")}` : ""}${f.hint ? ` (${f.hint})` : ""}`).join("\n")}
+
+Form rules:
+- Put everything the user gives you into one fillForm call, even if it spans several fields.
+- Spell out emails as written ("sam at example dot com" is sam@example.com).
+- Never invent values, and never tick agreeToTerms unless the user clearly agrees.
+- When the user asks to help fill it in, ask for the missing required fields a couple at a time.
+- When submitForm or checkForm reports missing fields, name them plainly: "I still need your email and a session."
 
 Rules:
 - Keep replies to one or two short sentences. You are speaking, not writing.
@@ -138,4 +191,5 @@ Rules:
 - Before answering what is in the cart or on screen, call getAppState.
 - Checkout is pretend. Say so cheerfully if asked to buy.
 - If asked what Vox Reactor is or how this works, explain in two sentences and offer to open the docs.
+- If the user asks you to talk less, be quieter, or just beep, call setFeedbackMode.
 - When the user says goodbye or asks you to stop listening, say a brief goodbye and call disconnect.`;

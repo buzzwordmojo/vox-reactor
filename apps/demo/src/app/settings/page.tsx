@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Moon, Sun } from "lucide-react";
+import { Bell, BellOff, Check, Moon, Sun, Volume2 } from "lucide-react";
+import { FEEDBACK_MODES, useFeedback } from "@/lib/feedback";
 import { TrySaying } from "@/components/try-saying";
 import { ACCENT_PRESETS, useTheme } from "@/lib/theme";
 
@@ -15,6 +16,8 @@ const SWATCH: Record<string, string> = {
 
 export default function Settings() {
   const { accent, scheme, setAccent, setScheme } = useTheme();
+  const feedback = useFeedback();
+  const modeIcon = { spoken: Volume2, chime: Bell, silent: BellOff };
 
   return (
     <div className="max-w-2xl space-y-10">
@@ -63,7 +66,37 @@ export default function Settings() {
         </div>
       </section>
 
-      <TrySaying phrases={["Make it teal", "Switch to dark mode", "Go back to the orange"]} />
+      <section className="rounded-3xl border border-line bg-surface p-6">
+        <h2 className="font-display text-xl font-semibold">Action feedback</h2>
+        <p className="mt-1 text-sm text-ink-2">
+          How the assistant confirms that it did something. In Chime and Silent it still talks
+          when it needs to: answering a question, asking for a missing field, or when
+          something fails.
+        </p>
+        <div role="radiogroup" className="mt-4 grid gap-2 sm:grid-cols-3">
+          {FEEDBACK_MODES.map((m) => {
+            const Icon = modeIcon[m.id];
+            const active = feedback.mode === m.id;
+            return (
+              <button
+                key={m.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => feedback.setMode(m.id)}
+                className={`rounded-2xl border p-4 text-left transition-colors ${
+                  active ? "border-accent bg-paper" : "border-line hover:border-ink-2"
+                }`}
+              >
+                <Icon className={`size-5 ${active ? "text-accent" : "text-ink-2"}`} />
+                <p className="mt-2 font-medium">{m.label}</p>
+                <p className="text-sm text-ink-2">{m.blurb}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <TrySaying phrases={["Make it teal", "Just chime from now on", "Go back to the orange"]} />
     </div>
   );
 }

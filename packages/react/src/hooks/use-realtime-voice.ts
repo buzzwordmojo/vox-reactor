@@ -31,6 +31,16 @@ export interface UseRealtimeVoiceOptions {
   onNotification?: (message: string, variant: "success" | "error" | "info") => void;
   /** Callback when bulk data is imported */
   onImportedData?: (data: Record<string, unknown>) => void;
+  /**
+   * Decide whether the model should speak again after a tool call.
+   * Return false to keep it quiet (e.g. when your UI confirms the action with a
+   * chime or a visual change). Defaults to always responding.
+   */
+  shouldRespondAfterTool?: (
+    name: string,
+    args: Record<string, unknown>,
+    result: ToolResult
+  ) => boolean;
 }
 
 export interface UseRealtimeVoiceReturn {
@@ -58,6 +68,8 @@ export interface UseRealtimeVoiceReturn {
   interruptSpeech: () => void;
   sendTextMessage: (text: string) => void;
   sendProactivePrompt: (promptText?: string) => void;
+  /** Patch the live session (instructions, tools, voice settings…) mid-conversation */
+  updateSession: (session: Record<string, unknown>) => void;
 
   error: string | null;
 }
@@ -69,7 +81,8 @@ export function useRealtimeVoice(
   options: UseRealtimeVoiceOptions = {}
 ): UseRealtimeVoiceReturn {
   const config = useVoxReactorConfig();
-  const { onToolCall, onNotification, onImportedData } = options;
+  const { onToolCall, onNotification, onImportedData, shouldRespondAfterTool } =
+    options;
 
   // State
   const [connectionState, setConnectionState] =
@@ -92,8 +105,18 @@ export function useRealtimeVoice(
   const toolExecutorRef = useRef<ToolExecutor | null>(null);
 
   // Keep callbacks ref current
-  const callbacksRef = useRef({ onToolCall, onNotification, onImportedData });
-  callbacksRef.current = { onToolCall, onNotification, onImportedData };
+  const callbacksRef = useRef({
+    onToolCall,
+    onNotification,
+    onImportedData,
+    shouldRespondAfterTool,
+  });
+  callbacksRef.current = {
+    onToolCall,
+    onNotification,
+    onImportedData,
+    shouldRespondAfterTool,
+  };
 
   // Sync ConversationHistory -> React state
   useEffect(() => {
@@ -220,7 +243,10 @@ export function useRealtimeVoice(
               output: JSON.stringify(result),
             },
           });
-          sendEvent({ type: "response.create" });
+          const respond =
+            callbacksRef.current.shouldRespondAfterTool?.(name, args, result) ??
+            true;
+          if (respond) sendEvent({ type: "response.create" });
         },
         onError: setError,
       });
@@ -297,6 +323,17 @@ export function useRealtimeVoice(
     [connectionState, sendEvent]
   );
 
+  // Live session patch
+  const updateSession = useCallback(
+    (session: Record<string, unknown>) => {
+      sendEvent({
+        type: "session.update",
+        session: { type: "realtime", ...session },
+      });
+    },
+    [sendEvent]
+  );
+
   // Clear history
   const clearConversationHistory = useCallback(() => {
     conversationRef.current.clear();
@@ -329,6 +366,7 @@ export function useRealtimeVoice(
     interruptSpeech,
     sendTextMessage,
     sendProactivePrompt,
+    updateSession,
 
     error,
   };

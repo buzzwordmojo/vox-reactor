@@ -60,6 +60,8 @@ export default function Home() {
             <li>“Show me just the mugs.”</li>
             <li>“Open the brass pen and add two to my cart.”</li>
             <li>“What’s in my cart?”</li>
+            <li>“Sign me up for bookbinding. What else do you need?”</li>
+            <li>“Stop talking so much — just chime.”</li>
             <li>“Make the site green and switch to dark mode.”</li>
             <li>“How does this work? Show me the hooks.”</li>
             <li>“Thanks, that’s all.”</li>
