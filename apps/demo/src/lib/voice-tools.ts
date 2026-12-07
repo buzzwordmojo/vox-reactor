@@ -14,6 +14,7 @@ export const DOC_SECTIONS = [
   "tools",
   "hooks",
   "screen-readers",
+  "vue",
 ] as const;
 
 const fn = (

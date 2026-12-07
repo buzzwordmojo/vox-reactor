@@ -77,3 +77,7 @@ export type {
   TurnUsage,
   UsageSnapshot,
 } from "@vox-reactor/core";
+
+// Framework-neutral session, for use outside the hook
+export { VoxSession } from "@vox-reactor/core";
+export type { VoxSessionOptions, VoxSessionState } from "@vox-reactor/core";

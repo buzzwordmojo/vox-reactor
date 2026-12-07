@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --accent: #42b883; /* Vue green, so the two demos are easy to tell apart */
+  --accent-ink: #ffffff;
+  --paper: #f7f4ee;
+  --surface: #ffffff;
+  --ink: #1b1a17;
+  --ink-2: #5d5a53;
+  --line: #e4ded3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121110;
+    --surface: #1c1b19;
+    --ink: #f1ede6;
+    --ink-2: #a39e94;
+    --line: #2f2d29;
+  }
+}
+
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+}
+
+@layer base {
+  html {
+    @apply bg-paper text-ink antialiased;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+}

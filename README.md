@@ -751,3 +751,16 @@ voice.usage; // { model, priced, turns, responses, tokens, costUsd, recentTurns 
 A *turn* runs from the user starting to speak (or sending text) until they next do, so a request that triggers a tool call and a follow-up reply counts once. Costs are estimates from list prices in `REALTIME_PRICING`; your provider's billing dashboard is the source of truth. Outside React, use `UsageMeter` from `@vox-reactor/core` with the `onSession`, `onResponseUsage` and `onTranscriptionUsage` callbacks of `createRealtimeEventHandler`.
 
 The demo posts each finished session's totals to `/api/usage`, which writes one `vox.session` JSON line to the server log.
+
+
+## Architecture: one engine, thin bindings
+
+`VoxSession` in `@vox-reactor/core` owns the whole conversation: connecting (with provider fallback), routing events, running tools, history, transcripts and usage. It exposes `getState()`, `subscribe()` and the actions (`connect`, `disconnect`, `sendTextMessage`, `updateSession`, `sendContext`…). Bindings only mirror its state:
+
+- **React:** `useRealtimeVoice(options)` from `@vox-reactor/react` (`useSyncExternalStore` over the session).
+- **Vue:** `useRealtimeVoice(options)` from `@vox-reactor/vue`, after `app.use(createVoxReactor(config))`. State fields are refs (`voice.isSpeaking.value`), or use `voice.state.value` for the whole snapshot.
+- **Anything else:** `new VoxSession(config, options)` and `session.subscribe(render)`.
+
+The page tools fire native input events, so they work with Vue's `v-model` as well as React's controlled inputs. A Vue demo lives in `apps/vue-demo` and is served at `/vue`.
+
+VAD mode (`useVadVoice`) and idle coaching are still React-only.

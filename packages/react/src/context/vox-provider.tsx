@@ -6,57 +6,10 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import type {
-  ToolDefinition,
-  ToolResult,
-  VoiceProviderName,
-} from "@vox-reactor/core";
+import type { VoxReactorConfig } from "@vox-reactor/core";
 
-// ═══════════════════════════════════════════════════════════
-// Backend Adapter Interface
-// ═══════════════════════════════════════════════════════════
-
-export interface VoxReactorAdapter {
-  /** Get an ephemeral token for realtime providers */
-  getRealtimeToken: (provider: VoiceProviderName) => Promise<{ token: string }>;
-
-  /** Upload audio blob for VAD mode (returns storage ID) */
-  uploadAudio?: (blob: Blob) => Promise<string>;
-
-  /** Process a voice command (VAD mode) */
-  processCommand?: (
-    audioId: string,
-    history: { role: string; content: string }[]
-  ) => Promise<{
-    transcript: string;
-    actions: Array<{ type: string; tool: string; params: Record<string, unknown> }>;
-    feedback?: string;
-    error?: string;
-  }>;
-
-  /** Generate speech from text (VAD mode) */
-  generateSpeech?: (text: string) => Promise<{ audioUrl: string }>;
-
-  /** Server-side tool execution fallback */
-  executeAction?: (
-    tool: string,
-    params: Record<string, unknown>
-  ) => Promise<ToolResult>;
-}
-
-// ═══════════════════════════════════════════════════════════
-// Configuration
-// ═══════════════════════════════════════════════════════════
-
-export interface VoxReactorConfig {
-  adapter: VoxReactorAdapter;
-  tools?: ToolDefinition[];
-  systemInstructions?: string;
-  defaultProvider?: VoiceProviderName;
-  autoFallback?: boolean;
-  idleTimeout?: number;
-  voice?: string;
-}
+// Adapter and config types live in @vox-reactor/core so every binding shares them.
+export type { VoxReactorAdapter, VoxReactorConfig } from "@vox-reactor/core";
 
 // ═══════════════════════════════════════════════════════════
 // Context

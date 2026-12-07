@@ -10,6 +10,7 @@ const SECTIONS = [
   { id: "tools", label: "Tools" },
   { id: "hooks", label: "Hooks" },
   { id: "screen-readers", label: "Screen readers" },
+  { id: "vue", label: "Vue" },
 ];
 
 function Code({ children }: { children: string }) {
@@ -180,6 +181,30 @@ useRealtimeVoice({
           <p className="text-ink-2">
             Try it here: turn on <strong>Page-reading only</strong> in Settings and this site’s own
             tools switch off. Everything still works through the page itself.
+          </p>
+        </Section>
+
+        <Section id="vue" title="Vue">
+          <p className="text-ink-2">
+            The session engine lives in <code className="font-mono">@vox-reactor/core</code> as{" "}
+            <code className="font-mono">VoxSession</code>. The React hook and the Vue composable are thin
+            bindings over it, so both get the same tools, page reading, and cost metering.
+          </p>
+          <Code>{`
+// main.ts
+import { createVoxReactor } from "@vox-reactor/vue";
+app.use(createVoxReactor({ adapter, tools, systemInstructions }));
+
+// Any component
+const voice = useRealtimeVoice({ onToolCall: runTool });
+voice.connect();
+voice.isSpeaking.value;   // state arrives as refs
+voice.usage.value.costUsd;`}</Code>
+          <p className="text-ink-2">
+            <a href="/vue" className="font-medium text-accent underline-offset-4 hover:underline">
+              Try the Vue demo
+            </a>
+            : a packing list built with a plain <code className="font-mono">reactive()</code> store.
           </p>
         </Section>
       </div>

@@ -51,6 +51,9 @@ export function createRealtimeEventHandler(
         break;
 
       case "response.created":
+        // Each response gets its own caption; otherwise replies run together.
+        streamingText = "";
+        callbacks.onStreamingTranscript("");
         callbacks.onMicMute?.(true);
         callbacks.onAssistantSpeakingChange(true);
         break;

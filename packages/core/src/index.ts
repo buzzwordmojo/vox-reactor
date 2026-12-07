@@ -93,3 +93,14 @@ export {
   type UsageSnapshot,
   type UsageMeterOptions,
 } from "./usage";
+
+// Framework-neutral session (React/Vue bindings wrap this)
+export {
+  VoxSession,
+  DEFAULT_PROACTIVE_PROMPT,
+  type VoxReactorAdapter,
+  type VoxReactorConfig,
+  type VoxSessionOptions,
+  type VoxSessionState,
+  type NotificationVariant,
+} from "./session";
