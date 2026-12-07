@@ -8,6 +8,9 @@ import {
   createRealtimeEventHandler,
   base64Pcm16ToFloat32,
   AudioQueuePlayer,
+  UsageMeter,
+  type UsageSnapshot,
+  type ModelPricing,
   type VoiceConnectionState,
   type VoiceProviderName,
   type ConversationMessage,
@@ -41,6 +44,10 @@ export interface UseRealtimeVoiceOptions {
     args: Record<string, unknown>,
     result: ToolResult
   ) => boolean;
+  /** Override list prices (USD per 1M tokens) used for the cost estimate */
+  pricing?: ModelPricing;
+  /** Called whenever usage changes (each response, each transcription) */
+  onUsage?: (usage: UsageSnapshot) => void;
 }
 
 export interface UseRealtimeVoiceReturn {
@@ -73,6 +80,9 @@ export interface UseRealtimeVoiceReturn {
   /** Add background context the model should know, without prompting a reply */
   sendContext: (text: string) => void;
 
+  /** Token usage and estimated cost for the current (or last) session */
+  usage: UsageSnapshot;
+
   error: string | null;
 }
 
@@ -83,7 +93,7 @@ export function useRealtimeVoice(
   options: UseRealtimeVoiceOptions = {}
 ): UseRealtimeVoiceReturn {
   const config = useVoxReactorConfig();
-  const { onToolCall, onNotification, onImportedData, shouldRespondAfterTool } =
+  const { onToolCall, onNotification, onImportedData, shouldRespondAfterTool, pricing, onUsage } =
     options;
 
   // State
@@ -98,6 +108,12 @@ export function useRealtimeVoice(
   const [conversationHistory, setConversationHistory] = useState<
     ConversationMessage[]
   >([]);
+
+  // Usage meter: one per session, recreated on connect
+  const meterRef = useRef(new UsageMeter({ pricing }));
+  const [usage, setUsage] = useState<UsageSnapshot>(() => meterRef.current.snapshot());
+  const onUsageRef = useRef(onUsage);
+  onUsageRef.current = onUsage;
 
   // Stable refs
   const providerManagerRef = useRef<ProviderManager | null>(null);
@@ -170,6 +186,14 @@ export function useRealtimeVoice(
     setStreamingTranscript("");
     setFinalTranscript("");
 
+    const meter = new UsageMeter({ pricing });
+    meterRef.current = meter;
+    meter.subscribe((snap) => {
+      setUsage(snap);
+      onUsageRef.current?.(snap);
+    });
+    setUsage(meter.snapshot());
+
     try {
       const pm = new ProviderManager({
         defaultProvider: config.defaultProvider ?? "openai",
@@ -203,7 +227,13 @@ export function useRealtimeVoice(
 
       // Wire up event handler
       const handleEvent = createRealtimeEventHandler({
-        onUserSpeakingChange: setUserIsSpeaking,
+        onUserSpeakingChange: (speaking) => {
+          if (speaking) meter.startTurn();
+          setUserIsSpeaking(speaking);
+        },
+        onSession: (session) => meter.setModel(session.model as string | undefined),
+        onResponseUsage: (u) => meter.recordResponseUsage(u),
+        onTranscriptionUsage: (u) => meter.recordTranscriptionUsage(u),
         onAssistantSpeakingChange: (speaking) => {
           // For OpenAI (WebRTC handles audio playback natively)
           if (pm.currentProviderName === "openai") {
@@ -260,7 +290,7 @@ export function useRealtimeVoice(
       setError(err instanceof Error ? err.message : "Connection failed");
       setConnectionState("error");
     }
-  }, [connectionState, config, toolExecutor, sendEvent]);
+  }, [connectionState, config, toolExecutor, sendEvent, pricing]);
 
   // Disconnect
   const disconnect = useCallback(() => {
@@ -288,6 +318,7 @@ export function useRealtimeVoice(
       if (!text.trim()) return;
 
       conversationRef.current.addUserMessage(text.trim());
+      meterRef.current.startTurn();
 
       sendEvent({
         type: "conversation.item.create",
@@ -385,6 +416,8 @@ export function useRealtimeVoice(
     sendProactivePrompt,
     updateSession,
     sendContext,
+
+    usage,
 
     error,
   };

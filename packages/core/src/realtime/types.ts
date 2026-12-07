@@ -13,4 +13,10 @@ export interface RealtimeCallbacks {
   /** Mute/unmute mic to prevent self-hearing during assistant speech */
   onMicMute?: (muted: boolean) => void;
   onError: (message: string) => void;
+  /** Session created/updated; carries the model id the server picked */
+  onSession?: (session: Record<string, unknown>) => void;
+  /** Token usage from a finished response (`response.usage`) */
+  onResponseUsage?: (usage: unknown, response: Record<string, unknown>) => void;
+  /** Token usage from an input-audio transcription */
+  onTranscriptionUsage?: (usage: unknown) => void;
 }

@@ -353,6 +353,45 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  // Cost telemetry: when a session ends (or the tab closes mid-session),
+  // post its token totals to /api/usage for a per-session log line.
+  const usageRef = useRef(voice.usage);
+  usageRef.current = voice.usage;
+  const reportedRef = useRef(true);
+  const reportUsage = useCallback(() => {
+    if (reportedRef.current) return;
+    reportedRef.current = true;
+    const u = usageRef.current;
+    if (u.responses === 0 && u.tokens.transcribeIn === 0) return;
+    const f = live.current.feedback;
+    const payload = JSON.stringify({
+      model: u.model,
+      priced: u.priced,
+      durationMs: Date.now() - u.startedAt,
+      turns_count: u.turns,
+      responses: u.responses,
+      costUsd: u.costUsd,
+      tokens: u.tokens,
+      turns: u.recentTurns.map((t) => ({ responses: t.responses, costUsd: t.costUsd })),
+      mode: f.pageReadingOnly ? "page-only" : f.screenReader ? "screen-reader" : f.mode,
+    });
+    const blob = new Blob([payload], { type: "application/json" });
+    if (!navigator.sendBeacon?.("/api/usage", blob)) {
+      fetch("/api/usage", { method: "POST", body: payload, keepalive: true }).catch(() => {});
+    }
+  }, []);
+  useEffect(() => {
+    if (voice.isConnected) {
+      reportedRef.current = false;
+      return;
+    }
+    reportUsage();
+  }, [voice.isConnected, reportUsage]);
+  useEffect(() => {
+    window.addEventListener("pagehide", reportUsage);
+    return () => window.removeEventListener("pagehide", reportUsage);
+  }, [reportUsage]);
+
   disconnectRef.current = voice.disconnect;
   live.current.connected = voice.isConnected;
   const connectRef = useRef(voice.connect);

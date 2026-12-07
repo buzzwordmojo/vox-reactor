@@ -61,3 +61,19 @@ export {
   CONFIRM_ATTR,
 } from "@vox-reactor/core";
 export type { A11yElement, A11yPageSummary, LiveAnnouncement } from "@vox-reactor/core";
+
+// Usage & cost metering
+export {
+  UsageMeter,
+  REALTIME_PRICING,
+  TRANSCRIPTION_PRICING,
+  priceCounts,
+  formatUsd,
+} from "@vox-reactor/core";
+export type {
+  TokenCounts,
+  ModelPricing,
+  TranscriptionPricing,
+  TurnUsage,
+  UsageSnapshot,
+} from "@vox-reactor/core";

@@ -14,11 +14,12 @@ import {
   Wrench,
 } from "lucide-react";
 import { useVoiceSession } from "@/lib/voice-session";
+import { formatUsd, type UsageSnapshot } from "@vox-reactor/react";
 import { FEEDBACK_MODES, useFeedback } from "@/lib/feedback";
 
 const MODE_ICON = { spoken: Volume2, chime: Bell, silent: BellOff };
 
-type Tab = "conversation" | "activity";
+type Tab = "conversation" | "activity" | "cost";
 
 function formatClock(ms: number): string {
   const s = Math.ceil(ms / 1000);
@@ -90,7 +91,7 @@ export function VoiceBar() {
         {open && (
           <div className="border-b border-line">
             <div className="flex gap-1 px-4 pt-3 text-xs font-medium">
-              {(["activity", "conversation"] as Tab[]).map((t) => (
+              {(["activity", "conversation", "cost"] as Tab[]).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
@@ -98,13 +99,19 @@ export function VoiceBar() {
                     tab === t ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"
                   }`}
                 >
-                  {t === "activity" ? `What the AI did (${v.activity.length})` : "Transcript"}
+                  {t === "activity"
+                    ? `What the AI did (${v.activity.length})`
+                    : t === "conversation"
+                      ? "Transcript"
+                      : `Cost ${formatUsd(v.usage.costUsd)}`}
                 </button>
               ))}
             </div>
 
             <div ref={scrollRef} id="vox-panel" className="max-h-[40vh] overflow-y-auto px-4 py-3 text-sm sm:max-h-60">
-              {tab === "activity" ? (
+              {tab === "cost" ? (
+                <CostPanel usage={v.usage} />
+              ) : tab === "activity" ? (
                 v.activity.length === 0 ? (
                   <p className="text-ink-2">
                     Every tool call the assistant makes shows up here: the function, its
@@ -243,6 +250,54 @@ export function VoiceBar() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CostPanel({ usage }: { usage: UsageSnapshot }) {
+  const t = usage.tokens;
+  const audioIn = t.audioIn + t.audioInCached;
+  const textIn = t.textIn + t.textInCached;
+  const cached = t.audioInCached + t.textInCached;
+  if (usage.responses === 0) {
+    return (
+      <p className="text-ink-2">
+        Once you talk, this shows what each turn costs, from the token counts the model reports
+        after every response.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-display text-2xl font-semibold">{formatUsd(usage.costUsd)}</span>
+        <span className="text-xs text-ink-2">
+          {usage.turns} {usage.turns === 1 ? "turn" : "turns"} · {usage.responses} responses ·{" "}
+          {usage.model ?? "model unknown"}
+          {!usage.priced && " (no price on file)"}
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+        <div><dt className="text-ink-2">Audio in</dt><dd className="font-mono">{audioIn.toLocaleString()}</dd></div>
+        <div><dt className="text-ink-2">Audio out</dt><dd className="font-mono">{t.audioOut.toLocaleString()}</dd></div>
+        <div><dt className="text-ink-2">Text in</dt><dd className="font-mono">{textIn.toLocaleString()}</dd></div>
+        <div><dt className="text-ink-2">Cached</dt><dd className="font-mono">{cached.toLocaleString()}</dd></div>
+      </dl>
+      <ul className="space-y-1 text-xs">
+        {[...usage.recentTurns].reverse().map((turn) => (
+          <li key={`${turn.index}-${turn.startedAt}`} className="flex justify-between gap-2 border-t border-line pt-1">
+            <span className="text-ink-2">
+              {turn.index === 0 ? "Greeting" : `Turn ${turn.index}`} · {turn.responses}{" "}
+              {turn.responses === 1 ? "response" : "responses"}
+            </span>
+            <span className="font-mono">{formatUsd(turn.costUsd)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-2">
+        Estimated from list prices. Later turns cost more because the whole conversation is sent
+        again each time (cached input is billed at a steep discount).
+      </p>
     </div>
   );
 }

@@ -735,3 +735,19 @@ Privacy note: page text you expose this way is sent to the realtime model provid
 - `shouldRespondAfterTool(name, args, result)`: return `false` to keep the model quiet after an action (for chime or silent confirmation UIs).
 - `updateSession(partial)`: change instructions or tools mid-conversation.
 - `sendContext(text)`: add background context without triggering a response.
+
+## Usage and cost
+
+Every realtime response reports exact token counts. `useRealtimeVoice` adds them up and prices them:
+
+```ts
+const voice = useRealtimeVoice({
+  onUsage: (u) => console.log(u.costUsd, u.recentTurns.at(-1)?.costUsd),
+  // pricing: { textIn, textInCached, audioIn, audioInCached, textOut, audioOut } // USD per 1M, to override list prices
+});
+voice.usage; // { model, priced, turns, responses, tokens, costUsd, recentTurns }
+```
+
+A *turn* runs from the user starting to speak (or sending text) until they next do, so a request that triggers a tool call and a follow-up reply counts once. Costs are estimates from list prices in `REALTIME_PRICING`; your provider's billing dashboard is the source of truth. Outside React, use `UsageMeter` from `@vox-reactor/core` with the `onSession`, `onResponseUsage` and `onTranscriptionUsage` callbacks of `createRealtimeEventHandler`.
+
+The demo posts each finished session's totals to `/api/usage`, which writes one `vox.session` JSON line to the server log.

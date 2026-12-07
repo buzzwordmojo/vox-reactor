@@ -73,3 +73,23 @@ export {
 export type { A11yElement, A11yPageSummary, FindOptions } from "./a11y/snapshot";
 export { announce, observeLiveRegions } from "./a11y/live";
 export type { Politeness, LiveAnnouncement } from "./a11y/live";
+
+// Usage & cost metering
+export {
+  UsageMeter,
+  REALTIME_PRICING,
+  TRANSCRIPTION_PRICING,
+  parseResponseUsage,
+  parseTranscriptionUsage,
+  priceCounts,
+  lookupPricing,
+  emptyCounts,
+  addCounts,
+  formatUsd,
+  type TokenCounts,
+  type ModelPricing,
+  type TranscriptionPricing,
+  type TurnUsage,
+  type UsageSnapshot,
+  type UsageMeterOptions,
+} from "./usage";

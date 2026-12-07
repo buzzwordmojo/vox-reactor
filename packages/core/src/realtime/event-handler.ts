@@ -19,9 +19,11 @@ export function createRealtimeEventHandler(
 
     switch (eventType) {
       case "session.created":
-      case "session.updated":
-        // Session ready - no action needed
+      case "session.updated": {
+        const session = event.session as Record<string, unknown> | undefined;
+        if (session) callbacks.onSession?.(session);
         break;
+      }
 
       case "input_audio_buffer.speech_started":
         callbacks.onUserSpeakingChange(true);
@@ -34,6 +36,7 @@ export function createRealtimeEventHandler(
         break;
 
       case "conversation.item.input_audio_transcription.completed": {
+        if (event.usage) callbacks.onTranscriptionUsage?.(event.usage);
         const transcript = event.transcript as string;
         if (transcript) {
           callbacks.onFinalTranscript(transcript);
@@ -78,6 +81,7 @@ export function createRealtimeEventHandler(
 
         // Extract assistant transcript from response
         const response = event.response as Record<string, unknown> | undefined;
+        if (response?.usage) callbacks.onResponseUsage?.(response.usage, response);
         const output = response?.output as
           | Array<Record<string, unknown>>
           | undefined;
