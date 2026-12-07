@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, BellOff, Check, Moon, Sun, Volume2 } from "lucide-react";
-import { FEEDBACK_MODES, useFeedback } from "@/lib/feedback";
+import { FEEDBACK_MODES, WELCOME_MODES, useFeedback } from "@/lib/feedback";
 import { TrySaying } from "@/components/try-saying";
 import { ACCENT_PRESETS, useTheme } from "@/lib/theme";
 
@@ -96,7 +96,34 @@ export default function Settings() {
         </div>
       </section>
 
-      <TrySaying phrases={["Make it teal", "Just chime from now on", "Go back to the orange"]} />
+      <section className="rounded-3xl border border-line bg-surface p-6">
+        <h2 className="font-display text-xl font-semibold">Welcome</h2>
+        <p className="mt-1 text-sm text-ink-2">
+          What the assistant says when you turn voice on. Skipped automatically when you start
+          by clicking a suggestion.
+        </p>
+        <div role="radiogroup" className="mt-4 inline-flex flex-wrap rounded-full border border-line p-1">
+          {WELCOME_MODES.map((m) => (
+            <button
+              key={m.id}
+              role="radio"
+              aria-checked={feedback.welcome === m.id}
+              title={m.blurb}
+              onClick={() => feedback.setWelcome(m.id)}
+              className={`rounded-full px-4 py-1.5 text-sm ${
+                feedback.welcome === m.id ? "bg-ink text-paper" : "text-ink-2"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-ink-2">
+          {WELCOME_MODES.find((m) => m.id === feedback.welcome)?.blurb}
+        </p>
+      </section>
+
+      <TrySaying phrases={["Make it teal", "Just chime from now on", "Skip the welcome next time"]} />
     </div>
   );
 }

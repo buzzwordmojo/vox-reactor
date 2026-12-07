@@ -25,8 +25,10 @@ import { FIELD_BY_KEY, useForm, validate, type FieldKey, type FormIssue } from "
 import {
   feedbackInstructions,
   playChime,
+  welcomePrompt,
   useFeedback,
   type FeedbackMode,
+  type WelcomeMode,
 } from "./feedback";
 
 /**
@@ -225,6 +227,12 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
           form.focus(key);
           return ok(`Focused ${FIELD_BY_KEY[key].label}`);
         }
+        case "setWelcome": {
+          const mode = String(args.mode) as WelcomeMode;
+          if (!["guided", "brief", "off"].includes(mode)) return no(`Unknown welcome ${mode}`);
+          feedback.setWelcome(mode);
+          return ok(`Welcome is now ${mode}; it applies next time voice is turned on`);
+        }
         case "setFeedbackMode": {
           const mode = String(args.mode) as FeedbackMode;
           if (!["spoken", "chime", "silent"].includes(mode)) return no(`Unknown mode ${mode}`);
@@ -262,7 +270,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
   const voice = useRealtimeVoice({
     shouldRespondAfterTool: (name, _args, result) => {
       // setFeedbackMode itself always gets a word, so the switch is audible.
-      if (name === "setFeedbackMode") return true;
+      if (name === "setFeedbackMode" || name === "setWelcome") return true;
       if (live.current.feedback.mode === "spoken") return true;
       return !result.success || ALWAYS_SPEAK.has(name);
     },
@@ -339,6 +347,18 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 
   // Phrases queued while connecting are sent once the session is up.
   const pendingPhrase = useRef<string | null>(null);
+
+  // Welcome on connect, unless the session was started by a "try saying" chip
+  // (the user already asked for something). Sent after the instructions push
+  // above, so the greeting follows the current feedback mode's rules.
+  const wasConnected = useRef(false);
+  useEffect(() => {
+    const justConnected = voice.isConnected && !wasConnected.current;
+    wasConnected.current = voice.isConnected;
+    if (!justConnected || pendingPhrase.current) return;
+    const prompt = welcomePrompt(live.current.feedback.welcome, live.current.pathname);
+    if (prompt) voice.sendProactivePrompt(prompt);
+  }, [voice.isConnected, voice]);
   useEffect(() => {
     if (voice.isConnected && pendingPhrase.current) {
       const text = pendingPhrase.current;

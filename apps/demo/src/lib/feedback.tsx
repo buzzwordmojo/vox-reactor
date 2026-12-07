@@ -26,21 +26,41 @@ export const FEEDBACK_MODES: { id: FeedbackMode; label: string; blurb: string }[
   { id: "silent", label: "Silent", blurb: "No sound; just watch it happen" },
 ];
 
+/** What happens the moment voice connects. */
+export type WelcomeMode = "guided" | "brief" | "off";
+
+export const WELCOME_MODES: { id: WelcomeMode; label: string; blurb: string }[] = [
+  { id: "guided", label: "Guided", blurb: "A short hello plus one thing to try here" },
+  { id: "brief", label: "Brief", blurb: "A few words, then it listens" },
+  { id: "off", label: "Off", blurb: "No greeting; just start talking" },
+];
+
 const STORAGE_KEY = "vox-demo-feedback";
+const WELCOME_KEY = "vox-demo-welcome";
 
 interface FeedbackApi {
   mode: FeedbackMode;
   setMode: (mode: FeedbackMode) => void;
+  welcome: WelcomeMode;
+  setWelcome: (mode: WelcomeMode) => void;
 }
 
 const FeedbackContext = createContext<FeedbackApi | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<FeedbackMode>("spoken");
+  const [welcome, setWelcomeState] = useState<WelcomeMode>("guided");
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "spoken" || saved === "chime" || saved === "silent") setModeState(saved);
+    const w = localStorage.getItem(WELCOME_KEY);
+    if (w === "guided" || w === "brief" || w === "off") setWelcomeState(w);
+  }, []);
+
+  const setWelcome = useCallback((next: WelcomeMode) => {
+    setWelcomeState(next);
+    localStorage.setItem(WELCOME_KEY, next);
   }, []);
 
   const setMode = useCallback((next: FeedbackMode) => {
@@ -48,7 +68,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, next);
   }, []);
 
-  const value = useMemo(() => ({ mode, setMode }), [mode, setMode]);
+  const value = useMemo(
+    () => ({ mode, setMode, welcome, setWelcome }),
+    [mode, setMode, welcome, setWelcome]
+  );
   return <FeedbackContext.Provider value={value}>{children}</FeedbackContext.Provider>;
 }
 
@@ -65,6 +88,15 @@ export function feedbackInstructions(mode: FeedbackMode): string {
   }
   const how = mode === "chime" ? "a chime sound" : "the screen changing";
   return `Action feedback: ${mode.toUpperCase()}. The user hears ${how} when an action succeeds, so say NOTHING around actions: no preamble, no confirmation, just call the tool. Speak only to answer a question, to ask for information you need, or when a tool fails. If you are about to say "done", "okay" or "sure", stay silent instead.`;
+}
+
+/** The hidden prompt that makes the model greet the user on connect. */
+export function welcomePrompt(mode: WelcomeMode, pathname: string): string | null {
+  if (mode === "off") return null;
+  if (mode === "brief") {
+    return `[System: The user just turned on voice. Greet them in three to five words, like "Hi, what can I do?" Then wait.]`;
+  }
+  return `[System: The user just turned on voice control while on the ${pathname} page. Welcome them in at most two short sentences: tell them they can just talk to this site, and suggest one specific thing to try on this page. Do not list features. Do not call any tools.]`;
 }
 
 let ctx: AudioContext | null = null;

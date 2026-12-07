@@ -99,7 +99,7 @@ return Response.json({ token: value });`}</Code>
 
         <Section id="tools" title="Tools">
           <p className="text-ink-2">
-            Tools are ordinary function definitions. This site has nineteen, including
+            Tools are ordinary function definitions. This site has twenty, including
             the navigation one built by a helper:
           </p>
           <Code>{`

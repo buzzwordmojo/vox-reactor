@@ -128,6 +128,12 @@ export const tools: ToolDefinition[] = [
     ["mode"]
   ),
   fn(
+    "setWelcome",
+    "Change the greeting played when voice is turned on: guided (short hello + a suggestion), brief (a few words), or off.",
+    { mode: { type: "string", enum: ["guided", "brief", "off"] } },
+    ["mode"]
+  ),
+  fn(
     "scrollToSection",
     "Scroll the docs page to a section (navigates to /docs first if needed), or scroll the current page to the top or bottom.",
     { section: { type: "string", enum: ["top", "bottom", ...DOC_SECTIONS] } },
@@ -192,4 +198,5 @@ Rules:
 - Checkout is pretend. Say so cheerfully if asked to buy.
 - If asked what Vox Reactor is or how this works, explain in two sentences and offer to open the docs.
 - If the user asks you to talk less, be quieter, or just beep, call setFeedbackMode.
+- If the user asks you to skip, shorten or bring back the greeting, call setWelcome.
 - When the user says goodbye or asks you to stop listening, say a brief goodbye and call disconnect.`;
