@@ -99,17 +99,17 @@ interface VoiceSessionApi extends UseRealtimeVoiceReturn {
   /** Connect if needed, then say this as if the user had spoken it */
   trySaying: (text: string) => void;
   tutorial: TutorialState;
-  /** The active step's goal text */
-  tutorialGoal: string | undefined;
-  /** Connect if needed and start (or restart) the tutorial */
+  /** Start (or restart) the tutorial; voice joins in if it's on */
   startTutorial: () => void;
+  /** Submit an answer from the stepper's own controls */
+  tutorialAnswer: (answer: string) => void;
   stopTutorial: () => void;
   /** Reveal the next hint on screen (costs points); returns it, or null if none are left */
   tutorialHint: () => string | null;
   tutorialReveal: () => string | null;
   tutorialSkip: () => void;
-  /** Hide the finished tutorial's report card */
-  dismissTutorial: () => void;
+  /** Clear a finished tutorial back to its start screen */
+  resetTutorial: () => void;
 }
 
 const VoiceSessionContext = createContext<VoiceSessionApi | null>(null);
@@ -147,16 +147,11 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
   const disconnectRef = useRef<() => void>(() => {});
 
   // ─── Tutorial ───────────────────────────────────────────────
-  // Checks read live state at check time: the URL, the cart, the theme, the form.
+  // The lesson lives in a stepper on /tutorial. The runner is the stepper's state,
+  // shared by the page (clicks) and the assistant (tools), so both always agree.
   const [tutorialRunner] = useState(
     () =>
-      new TutorialRunner<TutorialContext>(TUTORIAL, () => ({
-        path: window.location.pathname,
-        search: window.location.search,
-        cart: live.current.cart.linesRef.current,
-        scheme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
-        form: live.current.form.valuesRef.current,
-      }))
+      new TutorialRunner<TutorialContext>(TUTORIAL, () => ({}))
   );
   const [tutorial, setTutorial] = useState<TutorialState>(() => tutorialRunner.getState());
   useEffect(() => tutorialRunner.subscribe(setTutorial), [tutorialRunner]);
@@ -169,7 +164,11 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
       const { pathname, cart, theme, form, feedback } = live.current;
       const lesson = runTutorialTool(tutorialRunner, name, args);
-      if (lesson) return lesson;
+      if (lesson) {
+        // The stepper is on /tutorial; take them there when it starts.
+        if (name === "startTutorial" && pathname !== "/tutorial") router.push("/tutorial");
+        return lesson;
+      }
       const generic = await runA11yTool(name, args);
       if (generic) return generic;
       if (feedback.pageReadingOnly && !SESSION_TOOLS.has(name)) {
@@ -551,7 +550,6 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 
   // Phrases queued while connecting are sent once the session is up.
   const pendingPhrase = useRef<string | null>(null);
-  const pendingTutorial = useRef(false);
 
   // Welcome on connect, unless the session was started by a "try saying" chip
   // (the user already asked for something). Sent after the instructions push
@@ -561,12 +559,6 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     const justConnected = voice.isConnected && !wasConnected.current;
     wasConnected.current = voice.isConnected;
     if (!justConnected || pendingPhrase.current) return;
-    if (pendingTutorial.current) {
-      pendingTutorial.current = false;
-      // Give session.update a beat to land, then start: its event prompts the intro.
-      setTimeout(() => tutorialRunner.start(), 400);
-      return;
-    }
     const step = tutorialRunner.currentStep;
     if (step) {
       const s = tutorialRunner.getState();
@@ -649,19 +641,22 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [history, tutorialActive, tutorialRunner]);
 
+  // The stepper works on its own; with voice on, the assistant follows along.
   const startTutorial = useCallback(() => {
-    if (voice.isConnected) {
-      tutorialRunner.start();
-    } else {
-      pendingTutorial.current = true;
-      void voice.connect();
-    }
-  }, [voice, tutorialRunner]);
+    tutorialRunner.start();
+  }, [tutorialRunner]);
 
   const tutorialApi = {
     tutorial,
-    tutorialGoal: tutorial.status === "active" ? TUTORIAL.steps[tutorial.index]?.goal : undefined,
     startTutorial,
+    tutorialAnswer: (answer: string) => {
+      const r = tutorialRunner.answer(answer);
+      // Right answers announce themselves (the runner's event prompts a reply).
+      // Wrong ones just go on the record, so the assistant knows what was tried.
+      if (!r.correct && !r.event && live.current.connected) {
+        voice.sendContext(`[Tutorial: on screen, the learner answered "${answer}": wrong. ${r.feedback ?? ""}]`);
+      }
+    },
     stopTutorial: () => tutorialRunner.stop(),
     tutorialHint: () => {
       const h = tutorialRunner.hint();
@@ -674,7 +669,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
       return a;
     },
     tutorialSkip: () => void tutorialRunner.skip(),
-    dismissTutorial: () => tutorialRunner.reset(),
+    resetTutorial: () => tutorialRunner.reset(),
   };
 
   return (

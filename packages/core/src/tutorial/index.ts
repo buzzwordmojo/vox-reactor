@@ -23,6 +23,21 @@ export interface QuizVerdict {
   feedback?: string;
 }
 
+/** How a stepper should let the learner answer. The runner ignores it; it's for your UI and the model. */
+export interface StepInput {
+  type: "choice" | "text" | "number";
+  /** Choices to show (and for the model to read out) */
+  options?: string[];
+  placeholder?: string;
+}
+
+export interface StepAttempt {
+  answer: string;
+  correct: boolean;
+  feedback?: string;
+  at: number;
+}
+
 export interface TutorialStep<Ctx = unknown> {
   id: string;
   /** Short name, shown in the UI ("Add to cart") */
@@ -47,6 +62,8 @@ export interface TutorialStep<Ctx = unknown> {
   accept?: (answer: string, ctx: Ctx) => boolean | QuizVerdict;
   /** Quiz steps: tries before the answer is given away. Default 3. */
   maxAttempts?: number;
+  /** What widget a stepper should draw for this step */
+  input?: StepInput;
 }
 
 export interface TutorialDefinition<Ctx = unknown> {
@@ -80,6 +97,12 @@ export interface StepProgress {
   hintsUsed: number;
   revealed: boolean;
   wrongAnswers: number;
+  /** The hints given so far, in order (by voice or by button: one history) */
+  hintsShown: string[];
+  /** Every answer submitted, right or wrong, with the feedback it got */
+  attempts: StepAttempt[];
+  /** The answer, once revealed */
+  revealedAnswer?: string;
   startedAt?: number;
   finishedAt?: number;
   points: number;
@@ -137,6 +160,9 @@ export function gradeFor(percent: number): TutorialReport["grade"] {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+const optionsText = (step: { input?: StepInput }) =>
+  step.input?.options?.length ? ` Choices: ${step.input.options.join(", ")}.` : "";
+
 export class TutorialRunner<Ctx = unknown> {
   private def: TutorialDefinition<Ctx>;
   private getContext: () => Ctx;
@@ -193,6 +219,8 @@ export class TutorialRunner<Ctx = unknown> {
       hintsUsed: 0,
       revealed: false,
       wrongAnswers: 0,
+      hintsShown: [],
+      attempts: [],
       points: 0,
       maxPoints: s.points ?? 100,
     }));
@@ -248,7 +276,7 @@ export class TutorialRunner<Ctx = unknown> {
     const first = this.def.steps[0]!;
     const event: TutorialEvent = {
       type: "started",
-      prompt: `[Tutorial "${this.def.title}" started: ${this.def.steps.length} steps. ${this.def.intro ?? ""} Introduce it in one sentence (mention hints are available but cost points), then give step 1: ${first.title}. ${first.goal} Do not do it for them.]`,
+      prompt: `[Tutorial "${this.def.title}" started: ${this.def.steps.length} steps. ${this.def.intro ?? ""} Introduce it in one sentence (mention hints are available but cost points), then give step 1: ${first.title}. ${first.goal}${optionsText(first)} Do not do it for them.]`,
     };
     this.emit(event);
     return event;
@@ -304,7 +332,7 @@ export class TutorialRunner<Ctx = unknown> {
     const event: TutorialEvent = {
       type,
       step: done,
-      prompt: `[Tutorial: ${how}, then give step ${nextIndex + 1}: ${next.title}. ${next.goal} ${next.kind === "quiz" ? "It's a question: wait for their answer." : "Let them do it; don't do it for them."}]`,
+      prompt: `[Tutorial: ${how}, then give step ${nextIndex + 1}: ${next.title}. ${next.goal}${optionsText(next)} ${next.kind === "quiz" ? "It's a question: wait for their answer." : "Let them do it; don't do it for them."}]`,
     };
     this.emit(event);
     return event;
@@ -332,7 +360,7 @@ export class TutorialRunner<Ctx = unknown> {
     const used = this.state.steps[i]!.hintsUsed;
     const hints = step.hints ?? [];
     if (used >= hints.length) return null;
-    this.patchStep(i, { hintsUsed: used + 1 });
+    this.patchStep(i, { hintsUsed: used + 1, hintsShown: [...this.state.steps[i]!.hintsShown, hints[used]!] });
     return {
       hint: hints[used]!,
       remaining: hints.length - used - 1,
@@ -344,12 +372,18 @@ export class TutorialRunner<Ctx = unknown> {
     return typeof step.answer === "function" ? step.answer(this.getContext()) : step.answer;
   }
 
+  private recordAttempt(i: number, answer: string, verdict: QuizVerdict) {
+    const attempt: StepAttempt = { answer: answer.trim(), correct: verdict.correct, feedback: verdict.feedback, at: Date.now() };
+    this.patchStep(i, { attempts: [...this.state.steps[i]!.attempts, attempt] });
+  }
+
   /** Give away the answer for the active step. */
   reveal(): string | null {
     const step = this.currentStep;
     if (!step) return null;
-    this.patchStep(this.state.index, { revealed: true });
-    return this.answerFor(step);
+    const answer = this.answerFor(step);
+    this.patchStep(this.state.index, { revealed: true, revealedAnswer: answer });
+    return answer;
   }
 
   /** Submit an answer to the active quiz step. */
@@ -361,6 +395,7 @@ export class TutorialRunner<Ctx = unknown> {
     const raw = step.accept(text, this.getContext());
     const verdict: QuizVerdict = typeof raw === "boolean" ? { correct: raw } : raw;
     const i = this.state.index;
+    this.recordAttempt(i, text, verdict);
     if (verdict.correct) return { ...verdict, attemptsLeft: 0, event: this.pass() };
 
     const wrong = this.state.steps[i]!.wrongAnswers + 1;
@@ -368,7 +403,7 @@ export class TutorialRunner<Ctx = unknown> {
     this.patchStep(i, { wrongAnswers: wrong });
     if (wrong >= max) {
       // Out of tries: give the answer, score what's left, move on.
-      this.patchStep(i, { revealed: true });
+      this.patchStep(i, { revealed: true, revealedAnswer: this.answerFor(step) });
       const done = this.patchStep(i, { status: "failed", finishedAt: Date.now(), points: 0 });
       return {
         correct: false,
@@ -391,6 +426,7 @@ export class TutorialRunner<Ctx = unknown> {
     const raw = step.accept(text, this.getContext());
     const correct = typeof raw === "boolean" ? raw : raw.correct;
     if (!correct) return null;
+    this.recordAttempt(this.state.index, text, { correct: true });
     const event = this.pass();
     this.recentPass = { text: text.trim().toLowerCase(), at: Date.now(), prompt: event.prompt, claimed: false };
     return event;
@@ -440,7 +476,17 @@ export class TutorialRunner<Ctx = unknown> {
 
     const improvements: string[] = [];
     if (missed.length) improvements.push(`come back to ${missed.map((s) => s.title.toLowerCase()).join(", ")}`);
-    if (helped.length) improvements.push(`try ${helped[0]!.title.toLowerCase()} again without hints`);
+    const h = helped[0];
+    if (h) {
+      const name = h.title.toLowerCase();
+      improvements.push(
+        h.revealed
+          ? `try ${name} again without looking at the answer`
+          : h.wrongAnswers
+            ? `get ${name} right on the first try`
+            : `try ${name} again without a hint`
+      );
+    }
 
     return {
       title: this.def.title,
@@ -472,10 +518,23 @@ export class TutorialRunner<Ctx = unknown> {
       kind: step?.kind ?? (step ? "task" : undefined),
       goal: step?.goal,
       coach: step?.coach,
+      choices: step?.input?.options,
       hintsUsed: p?.hintsUsed,
       hintsLeft: step ? (step.hints?.length ?? 0) - (p?.hintsUsed ?? 0) : undefined,
+      triedSoFar: p?.attempts.filter((a) => !a.correct).map((a) => a.answer),
       score: `${s.score} of ${s.maxScore}`,
       grade: s.report ? `${s.report.grade} (${s.report.percent}%)` : undefined,
+      // What worked and what didn't, step by step
+      history: s.steps
+        .filter((x) => x.status !== "pending" && x.status !== "active")
+        .map((x) => ({
+          step: x.title,
+          result: x.status,
+          points: `${x.points}/${x.maxPoints}`,
+          wrongAnswers: x.attempts.filter((a) => !a.correct).map((a) => a.answer),
+          hints: x.hintsUsed,
+          answerRevealed: x.revealed,
+        })),
     };
   }
 }
@@ -491,7 +550,10 @@ const tool = (
 
 export const TUTORIAL_TOOLS: ToolDefinition[] = [
   tool("startTutorial", "Start the guided tutorial (or restart it from step 1)."),
-  tool("tutorialStatus", "Where the learner is in the tutorial: current step, its goal, hints left, score so far."),
+  tool(
+    "tutorialStatus",
+    "The tutorial's live state: current step and its choices, what the learner has tried, the score so far, and a step-by-step history of what passed and failed. Call this whenever they ask how they're doing."
+  ),
   tool(
     "tutorialHint",
     "Give the next hint for the current step. Costs points: only when the learner asks for help or is clearly stuck."
@@ -516,6 +578,7 @@ export const TUTORIAL_INSTRUCTIONS = `You can run a guided tutorial (startTutori
 - The app checks every task step itself and tells you when one is passed with a [Tutorial: …] message. Never say a step is done until you get that message, and never do a task step for the learner: coach them to do it by asking you.
 - Question steps: the moment the learner gives an answer, call tutorialAnswer with their exact words before saying anything about it. Never tell them yourself whether it is right; the tool decides.
 - Never give a hint, clue or answer from your own knowledge. When the learner asks for help, call tutorialHint (or tutorialRevealAnswer if they ask for the answer) and pass on exactly what it returns. They cost points, so mention that briefly.
+- When asked how they're doing (or what they got wrong), call tutorialStatus and answer from it; don't count from memory.
 - When the tutorial finishes, read out the grade exactly as the [Tutorial finished …] message gives it.`;
 
 /**
@@ -542,13 +605,17 @@ export function runTutorialTool<Ctx>(
       if (!runner.active) return notActive;
       const h = runner.hint();
       return h
-        ? { success: true, message: `Hint (costs ${h.cost} points): ${h.hint}`, data: { hintsLeft: h.remaining } }
+        ? {
+            success: true,
+            message: `Hint (already charged, ${h.cost} points): "${h.hint}". Read this hint to the learner now, then wait for their answer.`,
+            data: { hintsLeft: h.remaining },
+          }
         : { success: false, message: "No hints left for this step. The learner can ask for the answer instead." };
     }
     case "tutorialRevealAnswer": {
       if (!runner.active) return notActive;
       const a = runner.reveal();
-      return { success: true, message: `Answer (most of this step's points are gone): ${a}` };
+      return { success: true, message: `Answer (already charged): "${a}". Tell the learner, then let them give it to finish the step.` };
     }
     case "tutorialAnswer": {
       const said = String(args.answer ?? "");

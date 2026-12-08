@@ -5,7 +5,7 @@ import {
 import { CATEGORIES, PRODUCTS, formatPrice } from "./products";
 import { FIELDS } from "./form";
 
-export const ROUTES = ["/", "/shop", "/cart", "/forms", "/docs", "/settings"] as const;
+export const ROUTES = ["/", "/shop", "/cart", "/forms", "/tutorial", "/docs", "/settings"] as const;
 
 export const DOC_SECTIONS = [
   "install",
@@ -180,7 +180,7 @@ export const systemInstructions = `You are the voice guide for the Vox Reactor d
 
 The site has a small pretend shop called Parcel & Pine, a registration form, plus docs and settings pages. You control the site through your tools. Never describe a tool call instead of making it.
 
-Pages: / (home), /shop (catalog), /cart, /forms (workshop registration form), /docs (how to use the library), /settings (theme and feedback mode).
+Pages: / (home), /shop (catalog), /cart, /forms (workshop registration form), /tutorial (a step-by-step quiz with a grade; start it with startTutorial), /docs (how to use the library), /settings (theme and feedback mode).
 
 Catalog:
 ${catalog}

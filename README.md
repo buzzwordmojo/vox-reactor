@@ -766,7 +766,7 @@ The demo posts each finished session's totals to `/api/usage`, which writes one 
 - **The grade comes from code.** Every event (`started`, `step-passed`, `step-skipped`, `finished`) carries a ready-made `prompt` for `session.sendProactivePrompt`; the finished prompt hands the model the exact sentence to say ("you got a B, 510 out of 600 points").
 - Give the model `TUTORIAL_TOOLS` and `TUTORIAL_INSTRUCTIONS`, and route calls through `runTutorialTool(runner, name, args)`, which returns `null` for other tools.
 
-The demo's six-step "Voice basics" tutorial (`apps/demo/src/lib/tutorial.ts`) starts from the home page button or by asking for it.
+The runner is plain state, so the UI is yours. The demo's `/tutorial` page draws it as an ordinary stepper component (`apps/demo/src/components/tutorial-stepper.tsx`): each step's `input` (`choice`, `text` or `number`) decides the widget, and the learner can click or talk. Because the page and the assistant share one runner, both see the same history: every attempt with its feedback (`attempts`), the hints given (`hintsShown`), the revealed answer, and each step's result. `tutorialStatus` hands the model that history, so it can answer "how am I doing?" or "what did I get wrong?" from the record. Steps are defined in `apps/demo/src/lib/tutorial.ts`.
 
 Separately, `VoxSession` now queues response requests made while a response is still running (a fast tool's follow-up, a proactive prompt) instead of sending them into a provider error that drops the reply.
 

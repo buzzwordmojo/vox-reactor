@@ -70,4 +70,6 @@ export type {
   TutorialReport,
   StepProgress,
   QuizVerdict,
+  StepInput,
+  StepAttempt,
 } from "@vox-reactor/core";

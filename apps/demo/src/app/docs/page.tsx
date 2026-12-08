@@ -215,8 +215,12 @@ onToolCall: (name, args) => runTutorialTool(runner, name, args) ?? myTools(name,
 runner.onEvent((e) => session.sendProactivePrompt(e.prompt)); // "step passed", the grade
 // after state changes: runner.check(); on each user message: runner.offerAnswer(text)`}</Code>
           <p className="text-ink-2">
-            Try it on the home page: <span className="font-medium">Take the 2-minute tutorial</span>, or say
-            &ldquo;teach me how this works.&rdquo;
+            The runner is just state: draw it however you like. The{" "}
+            <a href="/tutorial" className="font-medium text-accent underline-offset-4 hover:underline">
+              tutorial page
+            </a>{" "}
+            renders it as an ordinary stepper you can click or talk through. The assistant reads the same
+            history (attempts, hints, results), so it knows what worked and what didn&apos;t.
           </p>
         </Section>
 

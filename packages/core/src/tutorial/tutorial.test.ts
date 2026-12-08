@@ -106,4 +106,21 @@ describe("TutorialRunner", () => {
     expect(runTutorialTool(runner, "tutorialAnswer", { answer: "it's 4" })?.message).toContain("already counted");
     expect(runner.getState().report!.grade).toBe("A");
   });
+
+  it("keeps a history of what worked and what didn't", () => {
+    const { ctx, runner } = setup();
+    runner.start();
+    runner.hint();
+    ctx.count = 1;
+    runner.check();
+    runner.answer("5");
+    runner.reveal();
+    const q = runner.getState().steps[1]!;
+    expect(runner.getState().steps[0]!.hintsShown).toEqual(["h1"]);
+    expect(q.attempts).toMatchObject([{ answer: "5", correct: false, feedback: "Nope." }]);
+    expect(q.revealedAnswer).toBe("4 (count is 1)");
+    const d = runner.describe() as { triedSoFar: string[]; history: { step: string; result: string }[] };
+    expect(d.triedSoFar).toEqual(["5"]);
+    expect(d.history).toMatchObject([{ step: "Increment", result: "passed" }]);
+  });
 });

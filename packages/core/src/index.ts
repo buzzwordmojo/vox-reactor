@@ -124,4 +124,6 @@ export {
   type StepStatus,
   type StepKind,
   type QuizVerdict,
+  type StepInput,
+  type StepAttempt,
 } from "./tutorial";
