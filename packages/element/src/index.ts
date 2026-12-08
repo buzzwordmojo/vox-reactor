@@ -16,3 +16,22 @@ export type {
   VoxReactorConfig,
   VoxSessionState,
 } from "@vox-reactor/core";
+
+// Guided, graded tutorials
+export {
+  TutorialRunner,
+  TUTORIAL_TOOLS,
+  TUTORIAL_TOOL_NAMES,
+  TUTORIAL_INSTRUCTIONS,
+  runTutorialTool,
+  gradeFor,
+} from "@vox-reactor/core";
+export type {
+  TutorialDefinition,
+  TutorialStep,
+  TutorialState,
+  TutorialEvent,
+  TutorialReport,
+  StepProgress,
+  QuizVerdict,
+} from "@vox-reactor/core";

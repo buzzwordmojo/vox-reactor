@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, AudioLines, Braces, MousePointerClick } from "lucide-react";
 import { TrySaying } from "@/components/try-saying";
+import { TutorialButton } from "@/components/tutorial-button";
 
 const STEPS = [
   {
@@ -38,6 +39,7 @@ export default function Home() {
             it to take you somewhere, find something, or change how it looks.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
+            <TutorialButton />
             <Link
               href="/shop"
               className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper"
@@ -64,6 +66,7 @@ export default function Home() {
             <li>“Stop talking so much — just chime.”</li>
             <li>“Make the site green and switch to dark mode.”</li>
             <li>“How does this work? Show me the hooks.”</li>
+            <li>“Teach me how this works.” <span className="text-xs">(starts a graded tutorial)</span></li>
             <li>“Thanks, that’s all.”</li>
           </ul>
         </div>

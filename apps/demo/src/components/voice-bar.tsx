@@ -16,6 +16,7 @@ import {
 import { useVoiceSession } from "@/lib/voice-session";
 import { formatUsd, type UsageSnapshot } from "@vox-reactor/react";
 import { FEEDBACK_MODES, useFeedback } from "@/lib/feedback";
+import { TutorialCard } from "./tutorial-card";
 
 const MODE_ICON = { spoken: Volume2, chime: Bell, silent: BellOff };
 
@@ -88,6 +89,7 @@ export function VoiceBar() {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
     >
       <div className="pointer-events-auto mx-auto max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl shadow-black/10">
+        <TutorialCard />
         {open && (
           <div className="border-b border-line">
             <div className="flex gap-1 px-4 pt-3 text-xs font-medium">

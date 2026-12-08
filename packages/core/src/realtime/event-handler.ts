@@ -56,6 +56,7 @@ export function createRealtimeEventHandler(
         callbacks.onStreamingTranscript("");
         callbacks.onMicMute?.(true);
         callbacks.onAssistantSpeakingChange(true);
+        callbacks.onResponseLifecycle?.(true);
         break;
 
       // GA names (OpenAI) first, beta names kept for xAI compatibility
@@ -85,6 +86,7 @@ export function createRealtimeEventHandler(
         // Extract assistant transcript from response
         const response = event.response as Record<string, unknown> | undefined;
         if (response?.usage) callbacks.onResponseUsage?.(response.usage, response);
+        callbacks.onResponseLifecycle?.(false);
         const output = response?.output as
           | Array<Record<string, unknown>>
           | undefined;
@@ -113,6 +115,7 @@ export function createRealtimeEventHandler(
       case "response.cancelled":
         callbacks.onMicMute?.(false);
         callbacks.onAssistantSpeakingChange(false);
+        callbacks.onResponseLifecycle?.(false);
         break;
 
       case "response.function_call_arguments.done": {

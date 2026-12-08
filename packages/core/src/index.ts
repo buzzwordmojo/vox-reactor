@@ -104,3 +104,24 @@ export {
   type VoxSessionState,
   type NotificationVariant,
 } from "./session";
+
+// Guided, graded tutorials
+export {
+  TutorialRunner,
+  TUTORIAL_TOOLS,
+  TUTORIAL_TOOL_NAMES,
+  TUTORIAL_INSTRUCTIONS,
+  runTutorialTool,
+  gradeFor,
+  type TutorialDefinition,
+  type TutorialStep,
+  type TutorialState,
+  type TutorialStatus,
+  type TutorialEvent,
+  type TutorialReport,
+  type TutorialScoring,
+  type StepProgress,
+  type StepStatus,
+  type StepKind,
+  type QuizVerdict,
+} from "./tutorial";

@@ -127,6 +127,15 @@ export class VoxSession {
   /** Bumped on every connect/disconnect so a stale connect can't revive a closed session */
   private generation = 0;
 
+  // A response.create sent while another response is running is rejected by the
+  // provider ("conversation already has an active response") and the reply is
+  // lost. Requests made while one is active are queued and coalesced instead:
+  // the conversation items are already added, so one follow-up covers them all.
+  private responding = false;
+  private requested = false;
+  private queued = false;
+  private requestTimer?: ReturnType<typeof setTimeout>;
+
   constructor(config: VoxReactorConfig, options: VoxSessionOptions = {}) {
     this.config = config;
     this.options = options;
@@ -190,12 +199,53 @@ export class VoxSession {
     this.provider?.sendEvent(event);
   }
 
+  /** Ask the model to respond, without colliding with a response in progress. */
+  private requestResponse(): void {
+    if (!this.provider) return;
+    if (this.responding || this.requested) {
+      this.queued = true;
+      return;
+    }
+    this.requested = true;
+    this.send({ type: "response.create" });
+    // If the provider never acknowledges, don't block replies forever.
+    clearTimeout(this.requestTimer);
+    this.requestTimer = setTimeout(() => {
+      this.requested = false;
+      this.flushQueued();
+    }, 5000);
+  }
+
+  private flushQueued(): void {
+    if (this.queued && !this.responding && !this.requested) {
+      this.queued = false;
+      this.requestResponse();
+    }
+  }
+
+  private onResponseLifecycle(active: boolean): void {
+    if (active) {
+      this.responding = true;
+      this.requested = false;
+      clearTimeout(this.requestTimer);
+    } else {
+      this.responding = false;
+      this.flushQueued();
+    }
+  }
+
+  private resetResponseQueue(): void {
+    this.responding = this.requested = this.queued = false;
+    clearTimeout(this.requestTimer);
+  }
+
   // ─── Lifecycle ──────────────────────────────────────────────
 
   async connect(): Promise<void> {
     const cs = this.state.connectionState;
     if (cs === "connecting" || cs === "connected") return;
     const gen = ++this.generation;
+    this.resetResponseQueue();
 
     const meter = new UsageMeter({ pricing: this.options.pricing });
     this.meter = meter;
@@ -257,6 +307,7 @@ export class VoxSession {
 
   disconnect(): void {
     this.generation++;
+    this.resetResponseQueue();
     this.manager?.disconnect();
     this.manager = null;
     this.provider = null;
@@ -310,8 +361,9 @@ export class VoxSession {
           item: { type: "function_call_output", call_id: callId, output: JSON.stringify(result) },
         });
         const respond = this.options.shouldRespondAfterTool?.(name, args, result) ?? true;
-        if (respond) this.send({ type: "response.create" });
+        if (respond) this.requestResponse();
       },
+      onResponseLifecycle: (active) => this.onResponseLifecycle(active),
       onSession: (session) => meter.setModel(session.model as string | undefined),
       onResponseUsage: (usage) => meter.recordResponseUsage(usage),
       onTranscriptionUsage: (usage) => meter.recordTranscriptionUsage(usage),
@@ -338,7 +390,7 @@ export class VoxSession {
       type: "conversation.item.create",
       item: { type: "message", role: "user", content: [{ type: "input_text", text: t }] },
     });
-    this.send({ type: "response.create" });
+    this.requestResponse();
   }
 
   /** Nudge the model to speak first (idle coaching, welcome greetings). */
@@ -352,7 +404,7 @@ export class VoxSession {
         content: [{ type: "input_text", text: promptText ?? DEFAULT_PROACTIVE_PROMPT }],
       },
     });
-    this.send({ type: "response.create" });
+    this.requestResponse();
   }
 
   /** Patch the live session (instructions, tools, voice settings…) mid-conversation. */

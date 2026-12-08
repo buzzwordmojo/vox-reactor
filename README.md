@@ -756,6 +756,20 @@ A *turn* runs from the user starting to speak (or sending text) until they next 
 The demo posts each finished session's totals to `/api/usage`, which writes one `vox.session` JSON line to the server log.
 
 
+## Tutorials: guided, graded walkthroughs
+
+`TutorialRunner` (core, re-exported by every binding) runs a list of steps the learner completes by voice, then grades them.
+
+- **Task steps** have `begin(ctx)` (a baseline snapshot) and `check(ctx, baseline)`. Call `runner.check()` after state changes; a step passes only on a real change made after it started.
+- **Question steps** (`kind: "quiz"`) have `accept(answer, ctx)` returning `true` or `{ correct: false, feedback }`. The model submits answers with the `tutorialAnswer` tool; call `runner.offerAnswer(text)` on every user message too, so a correct answer passes even if the model forgets to submit it (non-answers are never penalised).
+- **Help costs points:** `hints` are given one at a time (−20% each), `answer` (a string or a function of `ctx`) caps the step at 30%, wrong answers cost 25% each, and skipped steps score 0. Override with `scoring`.
+- **The grade comes from code.** Every event (`started`, `step-passed`, `step-skipped`, `finished`) carries a ready-made `prompt` for `session.sendProactivePrompt`; the finished prompt hands the model the exact sentence to say ("you got a B, 510 out of 600 points").
+- Give the model `TUTORIAL_TOOLS` and `TUTORIAL_INSTRUCTIONS`, and route calls through `runTutorialTool(runner, name, args)`, which returns `null` for other tools.
+
+The demo's six-step "Voice basics" tutorial (`apps/demo/src/lib/tutorial.ts`) starts from the home page button or by asking for it.
+
+Separately, `VoxSession` now queues response requests made while a response is still running (a fast tool's follow-up, a proactive prompt) instead of sending them into a provider error that drops the reply.
+
 ## Architecture: one engine, thin bindings
 
 `VoxSession` in `@vox-reactor/core` owns the whole conversation: connecting (with provider fallback), routing events, running tools, history, transcripts and usage. It exposes `getState()`, `subscribe()` and the actions (`connect`, `disconnect`, `sendTextMessage`, `updateSession`, `sendContext`…). Bindings only mirror its state:

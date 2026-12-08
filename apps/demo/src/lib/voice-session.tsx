@@ -17,7 +17,13 @@ import {
   announce,
   observeLiveRegions,
   runA11yTool,
+  runTutorialTool,
+  TutorialRunner,
+  TUTORIAL_INSTRUCTIONS,
+  TUTORIAL_TOOLS,
+  TUTORIAL_TOOL_NAMES,
   useIdleCoaching,
+  type TutorialState,
   useRealtimeVoice,
   type ToolResult,
   type UseRealtimeVoiceReturn,
@@ -27,6 +33,7 @@ import { useTheme, type Scheme } from "./theme";
 import { getProduct } from "./products";
 import { DOC_SECTIONS, ROUTES, systemInstructions, tools as customTools } from "./voice-tools";
 import { FIELD_BY_KEY, useForm, validate, type FieldKey, type FormIssue } from "./form";
+import { TUTORIAL, type TutorialContext } from "./tutorial";
 import {
   SCREEN_READER_INSTRUCTIONS,
   feedbackInstructions,
@@ -47,6 +54,7 @@ const ALWAYS_SPEAK = new Set([
   "describePage",
   "findElements",
   "readSection",
+  ...TUTORIAL_TOOL_NAMES,
 ]);
 
 /** Kept in page-reading-only mode: session controls, not site knowledge. */
@@ -60,10 +68,10 @@ const PAGE_TOOLS_NOTE = `You also have generic page tools (describePage, findEle
 function sessionConfig(opts: { pageReadingOnly: boolean; screenReader: boolean; mode: FeedbackMode }) {
   const tools = opts.pageReadingOnly
     ? [...A11Y_TOOLS, ...customTools.filter((t) => SESSION_TOOLS.has(t.name))]
-    : [...customTools, ...A11Y_TOOLS];
+    : [...customTools, ...TUTORIAL_TOOLS, ...A11Y_TOOLS];
   const parts = opts.pageReadingOnly
     ? [GENERIC_PROMPT, A11Y_INSTRUCTIONS]
-    : [systemInstructions, PAGE_TOOLS_NOTE, A11Y_INSTRUCTIONS];
+    : [systemInstructions, PAGE_TOOLS_NOTE, A11Y_INSTRUCTIONS, TUTORIAL_INSTRUCTIONS];
   // Screen reader mode replaces the spoken/chime rules: the screen reader confirms.
   parts.push(opts.screenReader ? SCREEN_READER_INSTRUCTIONS : feedbackInstructions(opts.mode));
   return { tools, instructions: parts.join("\n\n") };
@@ -90,6 +98,18 @@ interface VoiceSessionApi extends UseRealtimeVoiceReturn {
   remainingMs: number | null;
   /** Connect if needed, then say this as if the user had spoken it */
   trySaying: (text: string) => void;
+  tutorial: TutorialState;
+  /** The active step's goal text */
+  tutorialGoal: string | undefined;
+  /** Connect if needed and start (or restart) the tutorial */
+  startTutorial: () => void;
+  stopTutorial: () => void;
+  /** Reveal the next hint on screen (costs points); returns it, or null if none are left */
+  tutorialHint: () => string | null;
+  tutorialReveal: () => string | null;
+  tutorialSkip: () => void;
+  /** Hide the finished tutorial's report card */
+  dismissTutorial: () => void;
 }
 
 const VoiceSessionContext = createContext<VoiceSessionApi | null>(null);
@@ -105,6 +125,9 @@ function waitForElement(id: string, timeoutMs = 3000): Promise<HTMLElement | nul
     tick();
   });
 }
+
+/** Let React render and the router update the URL after a tool runs. */
+const settle = () => new Promise<void>((r) => setTimeout(r, 450));
 
 export function VoiceSessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -123,9 +146,30 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 
   const disconnectRef = useRef<() => void>(() => {});
 
+  // ─── Tutorial ───────────────────────────────────────────────
+  // Checks read live state at check time: the URL, the cart, the theme, the form.
+  const [tutorialRunner] = useState(
+    () =>
+      new TutorialRunner<TutorialContext>(TUTORIAL, () => ({
+        path: window.location.pathname,
+        search: window.location.search,
+        cart: live.current.cart.linesRef.current,
+        scheme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+        form: live.current.form.valuesRef.current,
+      }))
+  );
+  const [tutorial, setTutorial] = useState<TutorialState>(() => tutorialRunner.getState());
+  useEffect(() => tutorialRunner.subscribe(setTutorial), [tutorialRunner]);
+  /** Tool calls in flight: tutorial news then rides in the tool result instead of a separate prompt */
+  const toolsInFlight = useRef(0);
+  /** Set while offering a user message as a quiz answer: that path delivers its own news */
+  const offeringAnswer = useRef(false);
+
   const runTool = useCallback(
     async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
       const { pathname, cart, theme, form, feedback } = live.current;
+      const lesson = runTutorialTool(tutorialRunner, name, args);
+      if (lesson) return lesson;
       const generic = await runA11yTool(name, args);
       if (generic) return generic;
       if (feedback.pageReadingOnly && !SESSION_TOOLS.has(name)) {
@@ -301,14 +345,26 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
           return no(`Unknown tool ${name}`);
       }
     },
-    [router]
+    [router, tutorialRunner]
   );
 
   // Every tool call, from the model or the debug hook, goes through here:
   // run it, confirm it the way the current settings say, and log it.
   const handleToolCall = useCallback(
     async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
-      const result = await runTool(name, args);
+      toolsInFlight.current++;
+      let result: ToolResult;
+      try {
+        result = await runTool(name, args);
+        // Did that complete a tutorial step? Say so in the same reply.
+        if (tutorialRunner.active && !TUTORIAL_TOOL_NAMES.has(name)) {
+          await settle();
+          const event = tutorialRunner.check();
+          if (event) result = { ...result, message: `${result.message} ${event.prompt}` };
+        }
+      } finally {
+        toolsInFlight.current--;
+      }
       const fb = live.current.feedback;
       if (fb.screenReader) {
         // Confirm through the user's own screen reader, in their voice and speed.
@@ -331,11 +387,13 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
       );
       return result;
     },
-    [runTool]
+    [runTool, tutorialRunner]
   );
 
   const voice = useRealtimeVoice({
     shouldRespondAfterTool: (name, _args, result) => {
+      // Tutorial news (step passed, the grade) is always spoken.
+      if (result.message.includes("[Tutorial")) return true;
       // setFeedbackMode itself always gets a word, so the switch is audible.
       if (name === "setFeedbackMode" || name === "setWelcome") return true;
       if (live.current.feedback.screenReader) {
@@ -481,14 +539,19 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     isActive: voice.isConnected,
     isBusy: voice.isSpeaking || voice.userIsSpeaking,
     timeoutMs: 40_000,
-    onIdle: () =>
+    onIdle: () => {
+      const step = tutorialRunner.currentStep;
       voice.sendProactivePrompt(
-        "[System: The user has gone quiet. Suggest one specific thing to try on this site, in one short sentence.]"
-      ),
+        step
+          ? `[System: The learner has gone quiet on tutorial step "${step.title}" (${step.goal}). Encourage them in one sentence and offer a hint; only give it if they say yes.]`
+          : "[System: The user has gone quiet. Suggest one specific thing to try on this site, in one short sentence.]"
+      );
+    },
   });
 
   // Phrases queued while connecting are sent once the session is up.
   const pendingPhrase = useRef<string | null>(null);
+  const pendingTutorial = useRef(false);
 
   // Welcome on connect, unless the session was started by a "try saying" chip
   // (the user already asked for something). Sent after the instructions push
@@ -498,9 +561,23 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     const justConnected = voice.isConnected && !wasConnected.current;
     wasConnected.current = voice.isConnected;
     if (!justConnected || pendingPhrase.current) return;
+    if (pendingTutorial.current) {
+      pendingTutorial.current = false;
+      // Give session.update a beat to land, then start: its event prompts the intro.
+      setTimeout(() => tutorialRunner.start(), 400);
+      return;
+    }
+    const step = tutorialRunner.currentStep;
+    if (step) {
+      const s = tutorialRunner.getState();
+      voice.sendProactivePrompt(
+        `[Tutorial resumed at step ${s.index + 1} of ${s.steps.length}: ${step.title}. ${step.goal} Remind them in one sentence.]`
+      );
+      return;
+    }
     const prompt = welcomePrompt(live.current.feedback.welcome, live.current.pathname);
     if (prompt) voice.sendProactivePrompt(prompt);
-  }, [voice.isConnected, voice]);
+  }, [voice.isConnected, voice, tutorialRunner]);
   useEffect(() => {
     if (voice.isConnected && pendingPhrase.current) {
       const text = pendingPhrase.current;
@@ -522,9 +599,87 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
     [voice]
   );
 
+  // Tutorial events not caused by a tool call (the start button, a click that
+  // completes a step) go to the model as their own prompt.
+  const sendProactiveRef = useRef(voice.sendProactivePrompt);
+  sendProactiveRef.current = voice.sendProactivePrompt;
+  useEffect(
+    () =>
+      tutorialRunner.onEvent((event) => {
+        if (toolsInFlight.current > 0 || offeringAnswer.current || !live.current.connected) return;
+        sendProactiveRef.current(event.prompt);
+      }),
+    [tutorialRunner]
+  );
+  // Steps can also be completed by hand (clicking a category, picking a colour):
+  // check every second while a tutorial runs.
+  const tutorialActive = tutorial.status === "active";
+  useEffect(() => {
+    if (!tutorialActive) return;
+    const timer = setInterval(() => {
+      if (toolsInFlight.current === 0) tutorialRunner.check();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [tutorialActive, tutorialRunner]);
+
+  // Safety net for question steps: a correct answer in anything the learner
+  // says or types passes the step, even if the model forgets to submit it.
+  const history = voice.conversationHistory;
+  const seenMessages = useRef(0);
+  useEffect(() => {
+    const fresh = history.slice(seenMessages.current);
+    seenMessages.current = history.length;
+    if (!tutorialActive) return;
+    for (const m of fresh) {
+      if (m.role !== "user") continue;
+      offeringAnswer.current = true;
+      const event = tutorialRunner.offerAnswer(m.content);
+      offeringAnswer.current = false;
+      if (!event) continue;
+      // The model is replying to this same message and may submit the answer
+      // itself (getting the news in its tool result), or finish the next step
+      // in the same breath. Only step in if neither happened.
+      const after = tutorialRunner.getState().index;
+      setTimeout(() => {
+        const moved = tutorialRunner.getState().index !== after;
+        if (!moved && !tutorialRunner.passWasClaimed() && live.current.connected) {
+          sendProactiveRef.current(event.prompt);
+        }
+      }, 2500);
+    }
+  }, [history, tutorialActive, tutorialRunner]);
+
+  const startTutorial = useCallback(() => {
+    if (voice.isConnected) {
+      tutorialRunner.start();
+    } else {
+      pendingTutorial.current = true;
+      void voice.connect();
+    }
+  }, [voice, tutorialRunner]);
+
+  const tutorialApi = {
+    tutorial,
+    tutorialGoal: tutorial.status === "active" ? TUTORIAL.steps[tutorial.index]?.goal : undefined,
+    startTutorial,
+    stopTutorial: () => tutorialRunner.stop(),
+    tutorialHint: () => {
+      const h = tutorialRunner.hint();
+      if (h && live.current.connected) voice.sendContext(`[Tutorial: the learner revealed a hint on screen: "${h.hint}"]`);
+      return h?.hint ?? null;
+    },
+    tutorialReveal: () => {
+      const a = tutorialRunner.reveal();
+      if (a && live.current.connected) voice.sendContext(`[Tutorial: the learner revealed the answer on screen: "${a}"]`);
+      return a;
+    },
+    tutorialSkip: () => void tutorialRunner.skip(),
+    dismissTutorial: () => tutorialRunner.reset(),
+  };
+
   return (
     <VoiceSessionContext.Provider
-      value={{ ...voice, activity, remainingMs, trySaying }}
+      value={{ ...voice, activity, remainingMs, trySaying, ...tutorialApi }}
     >
       {children}
     </VoiceSessionContext.Provider>

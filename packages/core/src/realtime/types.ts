@@ -17,6 +17,8 @@ export interface RealtimeCallbacks {
   onSession?: (session: Record<string, unknown>) => void;
   /** Token usage from a finished response (`response.usage`) */
   onResponseUsage?: (usage: unknown, response: Record<string, unknown>) => void;
+  /** A model response started (true) or finished/was cancelled (false) */
+  onResponseLifecycle?: (active: boolean) => void;
   /** Token usage from an input-audio transcription */
   onTranscriptionUsage?: (usage: unknown) => void;
 }

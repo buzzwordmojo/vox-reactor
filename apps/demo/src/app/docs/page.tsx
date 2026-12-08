@@ -10,6 +10,7 @@ const SECTIONS = [
   { id: "tools", label: "Tools" },
   { id: "hooks", label: "Hooks" },
   { id: "screen-readers", label: "Screen readers" },
+  { id: "tutorials", label: "Tutorials" },
   { id: "vue", label: "Vue" },
   { id: "svelte", label: "Svelte" },
   { id: "web-component", label: "Web component" },
@@ -183,6 +184,39 @@ useRealtimeVoice({
           <p className="text-ink-2">
             Try it here: turn on <strong>Page-reading only</strong> in Settings and this site’s own
             tools switch off. Everything still works through the page itself.
+          </p>
+        </Section>
+
+        <Section id="tutorials" title="Tutorials">
+          <p className="text-ink-2">
+            A tutorial is a list of steps the learner completes by voice. Task steps are checked against
+            your app&apos;s real state; question steps check the spoken answer with your code. Hints and
+            revealed answers cost points, and at the end the assistant reads out a grade the app worked
+            out, not one the model made up.
+          </p>
+          <Code>{`
+import { TutorialRunner, TUTORIAL_TOOLS, TUTORIAL_INSTRUCTIONS,
+         runTutorialTool } from "@vox-reactor/react";
+
+const runner = new TutorialRunner({
+  id: "basics", title: "Voice basics",
+  steps: [
+    { id: "add", title: "Add to cart", goal: "Put a tote in your cart.",
+      hints: ["Name the product and a colour."], answer: "Say: add a tote.",
+      begin: (c) => c.cartCount,                  // baseline when the step starts
+      check: (c, before) => c.cartCount > before }, // passed only by a real change
+    { id: "q", kind: "quiz", title: "Bargain", goal: "What's the cheapest item?",
+      answer: "The pen set.", accept: (said) => /pen set/i.test(said) },
+  ],
+}, () => ({ cartCount: cart.count }));
+
+// Give the model TUTORIAL_TOOLS + TUTORIAL_INSTRUCTIONS, then:
+onToolCall: (name, args) => runTutorialTool(runner, name, args) ?? myTools(name, args)
+runner.onEvent((e) => session.sendProactivePrompt(e.prompt)); // "step passed", the grade
+// after state changes: runner.check(); on each user message: runner.offerAnswer(text)`}</Code>
+          <p className="text-ink-2">
+            Try it on the home page: <span className="font-medium">Take the 2-minute tutorial</span>, or say
+            &ldquo;teach me how this works.&rdquo;
           </p>
         </Section>
 
