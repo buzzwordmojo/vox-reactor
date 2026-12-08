@@ -67,7 +67,7 @@ const STYLES = `
   width: min(360px, calc(100vw - 24px));
   padding: 10px;
   background: var(--vox-surface);
-  border: 1px solid var(--vox-line);
+  border: 2px solid var(--vox-accent);
   border-radius: var(--vox-radius);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.14);
 }

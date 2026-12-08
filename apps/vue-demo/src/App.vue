@@ -164,7 +164,7 @@ const addManual = () => {
       aria-label="Voice assistant"
       class="fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
     >
-      <div class="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl shadow-black/10">
+      <div class="mx-auto max-w-2xl overflow-hidden rounded-3xl border-2 border-accent bg-surface shadow-2xl shadow-black/10">
         <div id="vox-panel" class="max-h-[18vh] overflow-y-auto border-b sm:max-h-[30vh] border-line px-4 py-3 text-sm">
           <div class="mb-1 flex justify-between text-xs text-ink-2">
             <span>What the AI did</span>

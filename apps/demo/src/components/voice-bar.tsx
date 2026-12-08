@@ -88,7 +88,7 @@ export function VoiceBar() {
       aria-label="Voice assistant"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
     >
-      <div className="pointer-events-auto mx-auto max-w-2xl overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl shadow-black/10">
+      <div className="pointer-events-auto mx-auto max-w-2xl overflow-hidden rounded-3xl border-2 border-accent bg-surface shadow-2xl shadow-black/10">
         <TutorialCard />
         {open && (
           <div className="border-b border-line">
