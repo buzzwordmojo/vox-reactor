@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/icon.svg" />
+    <title>Vox Reactor · Web component</title>
+    <!--
+      This page stands in for "any website": hand-written HTML and CSS, no framework,
+      no build step. The voice assistant is the two lines marked ★ below.
+    -->
+    <style>
+      :root {
+        --paper: #fbf7f0;
+        --surface: #ffffff;
+        --ink: #2b2118;
+        --ink-2: #6f6255;
+        --line: #eadfce;
+        --brand: #b4532a;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #15120f;
+          --surface: #1f1b17;
+          --ink: #f3ece2;
+          --ink-2: #b0a393;
+          --line: #352e27;
+          --brand: #e8875a;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; overflow-x: clip; }
+      body { background: var(--paper); color: var(--ink); font: 16px/1.55 Georgia, "Times New Roman", serif; }
+      a { color: var(--brand); }
+      .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 220px; }
+      .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: system-ui, sans-serif; font-size: 14px; }
+      .top nav { display: flex; gap: 16px; }
+      .tag { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 12px; color: var(--ink-2); }
+      h1 { font-size: clamp(32px, 7vw, 48px); line-height: 1.1; margin: 28px 0 8px; }
+      h2 { margin: 36px 0 8px; font-size: 24px; }
+      .lede { color: var(--ink-2); margin: 0; }
+      .note {
+        margin-top: 20px; padding: 14px 16px; border: 1px dashed var(--brand); border-radius: 14px;
+        font-family: system-ui, sans-serif; font-size: 14px;
+      }
+      .note code, pre { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+      pre { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0 0; }
+      table { width: 100%; border-collapse: collapse; font-family: system-ui, sans-serif; font-size: 15px; }
+      th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+      .menu { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 0; list-style: none; }
+      .menu li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+      .menu b { display: block; }
+      .menu span { color: var(--ink-2); font-size: 14px; }
+      form { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; font-family: system-ui, sans-serif; }
+      label, legend { font-weight: 600; font-size: 14px; }
+      input[type="text"], input[type="date"], select, textarea {
+        display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit;
+        color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+      }
+      fieldset { border: 0; padding: 0; margin: 0; }
+      fieldset label { font-weight: 400; margin-right: 16px; }
+      .hint { color: var(--ink-2); font-size: 13px; font-weight: 400; }
+      button[type="submit"] { justify-self: start; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+      #order-result:empty { display: none; }
+      #order-result { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--brand); font-family: system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a href="/"><b>Vox Reactor</b></a>
+        <nav aria-label="Demos">
+          <a href="/vue">Vue</a>
+          <a href="/svelte">Svelte</a>
+          <a href="/docs">Docs</a>
+        </nav>
+      </header>
+
+      <main id="content">
+        <h1>Crumb &amp; Kettle</h1>
+        <p class="lede">A neighborhood bakery (made up for this demo). Bread at seven, cake by order.</p>
+
+        <div class="note">
+          <span class="tag">&lt;vox-mic&gt;</span>
+          <p>
+            This page has no framework and no voice code of its own. The assistant in the corner reads it
+            through the accessibility tree: ask what time the shop opens, what the sourdough costs, or have it
+            fill in the cake order below.
+          </p>
+          <pre>&lt;script src="/element/vox-mic.js"&gt;&lt;/script&gt;
+&lt;vox-mic token-endpoint="/api/realtime-token"&gt;&lt;/vox-mic&gt;</pre>
+        </div>
+
+        <section aria-labelledby="hours">
+          <h2 id="hours">Opening hours</h2>
+          <table>
+            <thead><tr><th scope="col">Day</th><th scope="col">Hours</th></tr></thead>
+            <tbody>
+              <tr><td>Monday</td><td>Closed</td></tr>
+              <tr><td>Tuesday to Friday</td><td>7am to 3pm</td></tr>
+              <tr><td>Saturday</td><td>8am to 2pm</td></tr>
+              <tr><td>Sunday</td><td>8am to noon</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section aria-labelledby="menu">
+          <h2 id="menu">Today's bakes</h2>
+          <ul class="menu">
+            <li><b>Country sourdough</b><span>$9 · 900g loaf</span></li>
+            <li><b>Seeded rye</b><span>$8 · sunflower, flax, caraway</span></li>
+            <li><b>Cardamom buns</b><span>$4 each · until they run out</span></li>
+            <li><b>Brown butter cookies</b><span>$3 each</span></li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="order">
+          <h2 id="order">Order a cake</h2>
+          <p class="lede">Two days' notice, please. Pick up at the counter.</p>
+          <form id="cake-form" novalidate>
+            <div>
+              <label for="name">Name for the order</label>
+              <input id="name" name="name" type="text" required autocomplete="off" />
+            </div>
+            <div>
+              <label for="pickup">Pickup date</label>
+              <input id="pickup" name="pickup" type="date" required />
+            </div>
+            <div>
+              <label for="flavor">Flavor</label>
+              <select id="flavor" name="flavor" required>
+                <option value="">Choose a flavor</option>
+                <option>Chocolate stout</option>
+                <option>Lemon and olive oil</option>
+                <option>Carrot and walnut</option>
+                <option>Vanilla bean</option>
+              </select>
+            </div>
+            <fieldset>
+              <legend>Size</legend>
+              <label><input type="radio" name="size" value="6 inch" /> 6 inch (serves 8)</label>
+              <label><input type="radio" name="size" value="8 inch" checked /> 8 inch (serves 14)</label>
+              <label><input type="radio" name="size" value="10 inch" /> 10 inch (serves 24)</label>
+            </fieldset>
+            <div>
+              <label for="message">Writing on top <span class="hint">(optional, 30 characters)</span></label>
+              <input id="message" name="message" type="text" maxlength="30" autocomplete="off" />
+            </div>
+            <div>
+              <label><input id="candles" name="candles" type="checkbox" /> Add candles</label>
+            </div>
+            <button type="submit">Place order</button>
+            <div id="order-result" role="status"></div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <!-- ★ The whole integration: -->
+    <script src="/element/vox-mic.js"></script>
+    <vox-mic
+      token-endpoint="/api/realtime-token"
+      usage-endpoint="/api/usage"
+      label="Ask about the bakery"
+      instructions="You help visitors of Crumb & Kettle, a bakery. Answer from the page. You can fill in the cake order form for them, but always let them press Place order themselves."
+    ></vox-mic>
+
+    <script>
+      // Ordinary page code: the demo form never sends anything anywhere.
+      document.getElementById("cake-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        const out = document.getElementById("order-result");
+        const missing = ["name", "pickup", "flavor"].filter((k) => !f.get(k));
+        out.textContent = missing.length
+          ? "Please fill in: " + missing.join(", ")
+          : `Thanks, ${f.get("name")}: one ${f.get("size")} ${f.get("flavor")} cake for ${f.get("pickup")}. (Demo only, nothing was sent.)`;
+      });
+    </script>
+  </body>
+</html>

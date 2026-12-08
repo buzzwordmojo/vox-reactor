@@ -11,6 +11,8 @@ const SECTIONS = [
   { id: "hooks", label: "Hooks" },
   { id: "screen-readers", label: "Screen readers" },
   { id: "vue", label: "Vue" },
+  { id: "svelte", label: "Svelte" },
+  { id: "web-component", label: "Web component" },
 ];
 
 function Code({ children }: { children: string }) {
@@ -205,6 +207,68 @@ voice.usage.value.costUsd;`}</Code>
               Try the Vue demo
             </a>
             : a packing list built with a plain <code className="font-mono">reactive()</code> store.
+          </p>
+        </Section>
+
+        <Section id="svelte" title="Svelte">
+          <p className="text-ink-2">
+            <code className="font-mono">@vox-reactor/svelte</code> returns a Svelte store, so{" "}
+            <code className="font-mono">$voice</code> works in Svelte 4 and 5. Inside a component the session
+            disconnects when it is destroyed.
+          </p>
+          <Code>{`
+<script>
+  import { useRealtimeVoice } from "@vox-reactor/svelte";
+  const voice = useRealtimeVoice({ onToolCall: runTool }, config);
+</script>
+
+<button onclick={() => voice.connect()}>
+  {$voice.isSpeaking ? "Speaking…" : "Talk"}
+</button>
+<p>{$voice.streamingTranscript}</p>`}</Code>
+          <p className="text-ink-2">
+            <a href="/svelte" className="font-medium text-accent underline-offset-4 hover:underline">
+              Try the Svelte demo
+            </a>
+            : a task board driven by one <code className="font-mono">$state</code> object.
+          </p>
+        </Section>
+
+        <Section id="web-component" title="Web component">
+          <p className="text-ink-2">
+            For sites with no framework at all, <code className="font-mono">&lt;vox-mic&gt;</code> is a complete
+            assistant in one 13 KB script. It reads and operates the page through its accessibility tree, so it
+            needs no tools to be useful. Add your own with the <code className="font-mono">tools</code> and{" "}
+            <code className="font-mono">onToolCall</code> properties.
+          </p>
+          <Code>{`
+<!-- vox-mic.js = packages/element/dist/vox-mic.global.js, served from your site -->
+<script src="/vox-mic.js"></script>
+<vox-mic
+  token-endpoint="/api/realtime-token"
+  label="Ask about this page"
+  instructions="You help visitors of our bakery."
+></vox-mic>
+
+<script>
+  const mic = document.querySelector("vox-mic");
+  mic.tools = [{ type: "function", name: "checkStock", ... }];
+  mic.onToolCall = async (name, args) => ({ success: true, message: "In stock" });
+  mic.addEventListener("vox-tool", (e) => console.log(e.detail));
+</script>`}</Code>
+          <p className="text-ink-2">
+            Attributes: <code className="font-mono">token-endpoint</code>, <code className="font-mono">instructions</code>,{" "}
+            <code className="font-mono">label</code>, <code className="font-mono">voice</code>,{" "}
+            <code className="font-mono">greeting</code>, <code className="font-mono">max-minutes</code>,{" "}
+            <code className="font-mono">usage-endpoint</code>, <code className="font-mono">page-tools=&quot;off&quot;</code>{" "}
+            and <code className="font-mono">inline</code>. Theme it with CSS variables such as{" "}
+            <code className="font-mono">--vox-accent</code>, or with <code className="font-mono">::part()</code>.
+          </p>
+          <p className="text-ink-2">
+            <a href="/element" className="font-medium text-accent underline-offset-4 hover:underline">
+              Try the web component demo
+            </a>
+            : a static bakery page whose only voice code is those two tags.
           </p>
         </Section>
       </div>

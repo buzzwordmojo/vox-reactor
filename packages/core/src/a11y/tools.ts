@@ -81,6 +81,7 @@ export const A11Y_TOOL_NAMES = new Set(A11Y_TOOLS.map((t) => t.name));
 /** Guidance to append to your system prompt when using the a11y tools. */
 export const A11Y_INSTRUCTIONS = `You can read and operate this page through its accessibility tree.
 - describePage to orient; findElements (filtered) to get refs; then activateElement / setElementValue / focusElement.
+- To answer a question about what the page says (hours, prices, details), call readSection with the relevant heading first. Never answer page facts from describePage alone or from memory.
 - Refs go stale after navigation or big changes: if a ref is not found, call findElements again.
 - Fill forms by setting each field, then look for invalid or still-empty required fields with findElements states ["required"] or ["invalid"] and tell the user what is missing.
 - Never invent values. Ask before anything that deletes, pays, purchases or is marked needs-confirmation, then pass confirmed: true.
@@ -117,11 +118,22 @@ export async function runA11yTool(
       return { success: true, message: "Page summary", data: { ...summarizePage() } };
 
     case "findElements": {
-      const elements = findElements({
-        role: args.role as string | undefined,
-        query: args.query as string | undefined,
-        states: args.states as string[] | undefined,
-      });
+      const role = args.role as string | undefined;
+      const query = args.query as string | undefined;
+      const states = args.states as string[] | undefined;
+      const elements = findElements({ role, query, states });
+      // Models often guess the wrong role (a "size" combobox that is really radios):
+      // rather than report nothing, show what matches the words.
+      if (!elements.length && role && query) {
+        const other = findElements({ query, states });
+        if (other.length) {
+          return {
+            success: true,
+            message: `No ${role} matches "${query}", but ${other.length} other element(s) do`,
+            data: { elements: other },
+          };
+        }
+      }
       return {
         success: true,
         message: elements.length ? `${elements.length} element(s)` : "No matching elements",

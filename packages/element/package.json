@@ -1,0 +1,32 @@
+{
+  "name": "@vox-reactor/element",
+  "version": "0.1.0",
+  "description": "<vox-mic>: a drop-in voice assistant web component for any page",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/vox-mic.global.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./vox-mic.js": "./dist/vox-mic.global.js"
+  },
+  "files": ["dist"],
+  "sideEffects": ["./dist/vox-mic.global.js", "./src/define.ts"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vox-reactor/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.0",
+    "typescript": "^5.7.0"
+  }
+}

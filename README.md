@@ -1,6 +1,6 @@
 # Vox Reactor
 
-Hooks-only voice control library for React apps. No UI components shipped — you build your own mic buttons, waveforms, and conversation panels using the hooks.
+Voice control for web apps: hooks for React, composables for Vue, a store for Svelte, and a drop-in `<vox-mic>` web component for pages with no framework. The bindings ship no UI (you build your own mic buttons and panels); the web component is the one batteries-included piece.
 
 Supports OpenAI Realtime API (WebRTC) and xAI Realtime API (WebSocket) with automatic provider fallback, VAD-based voice detection, conversation history, tool execution, idle coaching, and barge-in.
 
@@ -10,6 +10,9 @@ Supports OpenAI Realtime API (WebRTC) and xAI Realtime API (WebSocket) with auto
 |---------|-------------|------|
 | `@vox-reactor/core` | Framework-agnostic primitives (zero runtime deps) | ~24 KB |
 | `@vox-reactor/react` | React hooks + context provider | ~20 KB |
+| `@vox-reactor/vue` | Vue composable + plugin | small |
+| `@vox-reactor/svelte` | Svelte store (Svelte 4 and 5) | small |
+| `@vox-reactor/element` | `<vox-mic>` web component, also as a one-file script | ~13 KB gzipped, all-in |
 
 ## Architecture
 
@@ -759,8 +762,34 @@ The demo posts each finished session's totals to `/api/usage`, which writes one 
 
 - **React:** `useRealtimeVoice(options)` from `@vox-reactor/react` (`useSyncExternalStore` over the session).
 - **Vue:** `useRealtimeVoice(options)` from `@vox-reactor/vue`, after `app.use(createVoxReactor(config))`. State fields are refs (`voice.isSpeaking.value`), or use `voice.state.value` for the whole snapshot.
+- **Svelte:** `useRealtimeVoice(options, config?)` from `@vox-reactor/svelte` returns a store, so `$voice.isSpeaking` works in Svelte 4 and 5. Use `setVoxReactorConfig(config)` in a parent to skip passing config, or `createRealtimeVoice(config, options)` outside components (call `destroy()` yourself).
+- **No framework:** the `<vox-mic>` element from `@vox-reactor/element` (see below).
 - **Anything else:** `new VoxSession(config, options)` and `session.subscribe(render)`.
 
-The page tools fire native input events, so they work with Vue's `v-model` as well as React's controlled inputs. A Vue demo lives in `apps/vue-demo` and is served at `/vue`.
+The page tools fire native input events, so they work with Vue's `v-model` and Svelte's `bind:value` as well as React's controlled inputs. Demos: `apps/vue-demo` at `/vue` (packing list), `apps/svelte-demo` at `/svelte` (task board), `apps/element-demo` at `/element` (a static page).
+
+### `<vox-mic>`: one script tag
+
+```html
+<!-- vox-mic.js = packages/element/dist/vox-mic.global.js, served from your site -->
+<script src="/vox-mic.js"></script>
+<vox-mic token-endpoint="/api/realtime-token" label="Ask about this page"></vox-mic>
+```
+
+With no app code it answers questions about the page and fills in forms through the accessibility tree. Its UI lives in a shadow root and the element marks itself `data-vox-ignore`, so the page tools never read the assistant itself.
+
+| Attribute | Default | |
+|---|---|---|
+| `token-endpoint` | `/api/realtime-token` | POST `{provider}` → `{token}` (same contract as the adapter) |
+| `instructions` | | Added to the built-in prompt |
+| `label` | `Ask the page` | Idle button text |
+| `voice` | provider default | e.g. `marin` |
+| `greeting` | | If set, the assistant speaks first |
+| `max-minutes` | `5` | Session cap (cost guard); `0` disables |
+| `usage-endpoint` | | Beacon the session's token totals here on disconnect |
+| `page-tools` | on | `off` to disable the accessibility-tree tools |
+| `inline` | | Render in the page flow instead of floating bottom-right |
+
+Properties: `tools`, `onToolCall`, `config` (override any `VoxReactorConfig` field), `session`, `state`; methods `connect()`, `disconnect()`, `toggle()`, `sendText()`. Events (bubbling, composed): `vox-state`, `vox-tool`, `vox-usage`, `vox-error`. Theme with `--vox-accent`, `--vox-surface`, `--vox-ink`, `--vox-ink-2`, `--vox-line`, `--vox-radius`, `--vox-font`, or style `::part(card | mic | status | caption | reply | meta | form)`. In a bundler: `import { defineVoxMic } from "@vox-reactor/element"; defineVoxMic();`.
 
 VAD mode (`useVadVoice`) and idle coaching are still React-only.

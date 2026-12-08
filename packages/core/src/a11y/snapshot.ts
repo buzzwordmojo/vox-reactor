@@ -25,6 +25,8 @@ export interface A11yElement {
   description?: string;
   /** Nearest heading or landmark, for orientation */
   context?: string;
+  /** The group it belongs to, as screen readers announce it (a fieldset legend, a radiogroup label) */
+  group?: string;
 }
 
 export interface A11yPageSummary {
@@ -174,6 +176,19 @@ function contextOf(el: Element): string | undefined {
   return undefined;
 }
 
+function groupOf(el: Element): string | undefined {
+  const fs = el.closest("fieldset");
+  const legend = fs?.querySelector(":scope > legend");
+  if (legend?.textContent?.trim()) return clip(legend.textContent, 50);
+  const g = el.closest('[role="radiogroup"], [role="group"]');
+  if (g && g !== el) {
+    // Only an explicit label: falling back to the group's text would read out every option.
+    const name = textOf(g.getAttribute("aria-labelledby")).trim() || g.getAttribute("aria-label")?.trim();
+    if (name) return clip(name, 50);
+  }
+  return undefined;
+}
+
 let refCounter = 0;
 function refFor(el: Element): string {
   let ref = el.getAttribute(REF_ATTR);
@@ -203,6 +218,8 @@ export function describeElement(el: Element): A11yElement {
   const desc =
     textOf(el.getAttribute("aria-errormessage")) || textOf(el.getAttribute("aria-describedby"));
   if (desc.trim()) out.description = clip(desc, 120);
+  const group = groupOf(el);
+  if (group) out.group = group;
   const ctx = contextOf(el);
   if (ctx) out.context = ctx;
   return out;
@@ -211,26 +228,56 @@ export function describeElement(el: Element): A11yElement {
 export interface FindOptions {
   /** Filter by role, e.g. "button", "link", "textbox" */
   role?: string;
-  /** Case-insensitive substring of the accessible name or context */
+  /** Words from the accessible name, group (fieldset legend) or section heading */
   query?: string;
   /** Only fields with these states, e.g. ["invalid"] or ["required"] */
   states?: string[];
   limit?: number;
 }
 
+const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
+
+/**
+ * Query matching, loosest last, so a near miss still finds something:
+ * the whole phrase, then every word, then any word by its first four
+ * letters ("flavor" finds "Flavour", "colour" finds "Color").
+ */
+const matchers: ((hay: string, q: string) => boolean)[] = [
+  (hay, q) => hay.includes(q),
+  (hay, q) => words(q).length > 0 && words(q).every((w) => hay.includes(w)),
+  (hay, q) => {
+    const hayWords = words(hay);
+    return words(q).some((w) => hayWords.some((h) => h.slice(0, 4) === w.slice(0, 4)));
+  },
+];
+
+/** Developer-facing names often say what a field is when its label doesn't ("cake-message"). */
+function hintsOf(el: Element): string {
+  return ["name", "id", "placeholder"]
+    .map((a) => el.getAttribute(a) ?? "")
+    .join(" ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]/g, " ");
+}
+
 export function findElements(opts: FindOptions = {}): A11yElement[] {
   const q = opts.query?.toLowerCase().trim();
-  const out: A11yElement[] = [];
+  const candidates: { d: A11yElement; hay: string }[] = [];
   for (const el of Array.from(document.querySelectorAll(INTERACTIVE))) {
     if (isIgnored(el) || !isVisible(el)) continue;
     const d = describeElement(el);
     if (opts.role && d.role !== opts.role) continue;
-    if (q && !`${d.name} ${d.context ?? ""}`.toLowerCase().includes(q)) continue;
     if (opts.states?.length && !opts.states.every((s) => d.states.includes(s))) continue;
-    out.push(d);
-    if (out.length >= (opts.limit ?? 60)) break;
+    const hay = `${d.name} ${d.group ?? ""} ${d.context ?? ""} ${hintsOf(el)}`.toLowerCase();
+    candidates.push({ d, hay });
   }
-  return out;
+  const limit = opts.limit ?? 60;
+  if (!q) return candidates.slice(0, limit).map((c) => c.d);
+  for (const match of matchers) {
+    const hits = candidates.filter((c) => match(c.hay, q));
+    if (hits.length) return hits.slice(0, limit).map((c) => c.d);
+  }
+  return [];
 }
 
 export function summarizePage(): A11yPageSummary {

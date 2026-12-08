@@ -7,3 +7,5 @@ dist/
 .env*.local
 .next/
 apps/demo/public/vue/
+apps/demo/public/svelte/
+apps/demo/public/element/
