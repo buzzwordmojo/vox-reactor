@@ -133,6 +133,16 @@ export async function runA11yTool(
             data: { elements: other },
           };
         }
+        // Words matched nothing ("cake type" for a field labelled "Flavor"): if the page
+        // has only a few elements of that role, hand them all over and let the model pick.
+        const byRole = findElements({ role, states });
+        if (byRole.length && byRole.length <= 10) {
+          return {
+            success: true,
+            message: `Nothing matches "${query}"; here are all ${byRole.length} ${role} element(s)`,
+            data: { elements: byRole },
+          };
+        }
       }
       return {
         success: true,
